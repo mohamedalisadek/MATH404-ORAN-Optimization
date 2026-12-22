@@ -1,0 +1,315 @@
+% Compile twice with pdfLaTeX. All tables and references are included.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,microtype,fancyhdr}
+\usepackage[margin=25mm,top=26mm,bottom=25mm,headheight=15pt]{geometry}
+\usepackage[hidelinks,pdftitle={Black-Box Arbitration for 5G Open RAN xApps},pdfsubject={MATH 404 | Linear and Nonlinear Programming}]{hyperref}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\scshape MATH 404\quad Linear and Nonlinear Programming}
+\fancyhead[R]{\small\itshape Open RAN}
+\fancyfoot[C]{\thepage}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+\renewcommand{\arraystretch}{1.16}
+\newcommand{\U}{\mathcal U_t}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\newcommand{\W}{\,\mathrm{W}}
+\raggedbottom
+\setlength{\parskip}{5pt}
+\setlength{\abovedisplayskip}{7pt}
+\setlength{\belowdisplayskip}{7pt}
+\begin{document}
+\begin{center}\LARGE\bfseries Black-Box Arbitration for 5G Open RAN xApps\end{center}
+\begin{center}\large A worked example in linear and quadratic programming\end{center}
+\subsection*{Abstract}
+\noindent Three applications request 30, 10 and 15 watts for the same service. A radio can implement only one of those settings at a time. This report shows how to select a feasible compromise when each application's internal objective is private. The same requests produce 15 watts under absolute loss and 19.25 watts under squared loss. A penalty for changing the last setting raises the latter to 19.375 watts. An optional admission model exposes two equally good solutions that use different amounts of power. These values are analytical checks for the team. MATLAB measurements remain pending.\par
+\subsection*{1   The decision at each control interval}
+\noindent A 5G cell serves two slices. Enhanced mobile broadband (eMBB) favors high data rates. Ultra-reliable low-latency communications (URLLC) prioritizes timely, reliable delivery. An xApp is a control application hosted on the Near-Real-Time RAN Intelligent Controller. In this simulation, one xApp favors throughput, one saves energy and one protects the second slice [1].\par
+\noindent Each application sees network observations and proposes settings. The arbiter receives only those proposals, the operator's constraints and weights, and the last executed action. The simulator then executes the chosen action, scores the network and advances time. This separation defines the black-box assumption.\par
+\subsection*{What can the arbiter claim?}
+\noindent A distance between settings is observable. The cost of missing a request by five watts inside a proprietary application is unknown. We therefore ask how the choice of distance affects sensitivity to faulty requests, movement across intervals and service delivered in the simulator.\par
+\begin{center}\large The central question\end{center}
+\noindent Under identical resource limits, when does absolute disagreement preserve a reliable consensus, and what does a smoother quadratic response cost in tracking speed?\par
+\clearpage
+\section*{2   What earlier work establishes}
+\subsection*{Which conflicts are visible?}
+\noindent A direct conflict arises when applications request different values for the same setting or jointly exceed a resource limit. Indirect conflicts involve coupled controls, such as antenna tilt and handover settings. Implicit conflicts appear in service outcomes despite no obvious control overlap. The architecture distinguishes these mechanisms [11]. Our guarantee covers direct conflicts among proposals for the same interval.\par
+\subsection*{Detection, profiling and mitigation}
+\noindent Adamczyk and Kliks describe how conflict mitigation fits inside the Near-RT RIC [5]. PACIFISTA profiles applications and uses statistical models and graphs to assess conflict severity [2]. In its own test scenarios, the authors report a 16\% throughput loss even for some aligned objectives and performance degradation up to 30\% for opposing goals. Those figures motivate the problem. They are not benchmarks measured by this project.\par
+\noindent Wadud and colleagues study interactions between mobility and energy-saving objectives [6]. Zolghadr and colleagues reconstruct conflict graphs [7]. Al Shami and colleagues apply graph convolution to conflict management [8]. Identifying which applications interact leaves a separate numerical question about which action to execute.\par
+\subsection*{How this study differs}
+\noindent The xTRUCE preprint already addresses safe, priority-aware arbitration by relaxing structured targets and providing feedback [9]. Cost-aware triage asks whether to tolerate, defer or mitigate an episode [10]. Here we assume the decision to arbitrate has already been made and that only proposed actions are available from the applications.\par
+\textbf{Research scope}\par
+\noindent We compare two loss functions on the same feasible set. The contribution to test is a measurable trade-off among resistance to proposal errors, action smoothness and delivered service. Safety alone cannot establish novelty. A projected priority rule is a baseline and does not reproduce the complete PACIFISTA framework.\par
+\clearpage
+\section*{3   From requests to a single action}
+\noindent A physical resource block (PRB) is a unit of radio resources. For each slice we represent an allocation by transmit power in watts and a fraction of the cell's available PRBs. Slice 1 denotes eMBB and slice 2 denotes URLLC. The physical action is a column vector.\par
+\begin{equation}
+u=(p_1,p_2,s_1,s_2)^T
+\end{equation}
+\textit{Table 1. A one-cell example with three complete requests.}\par
+\begin{center}\small\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}\toprule
+Request & Power 1 & Power 2 & Share 1 & Share 2 & Weight \\\midrule
+Throughput & 30 W & 10 W & 80\% & 20\% & 0.40 \\
+Energy saving & 10 W & 10 W & 50\% & 30\% & 0.35 \\
+Fairness & 15 W & 25 W & 40\% & 60\% & 0.25 \\
+Last executed & 20 W & 15 W & 55\% & 45\% & -- \\\bottomrule\end{tabular*}\end{center}
+\subsection*{Why normalize?}
+\noindent Changing the power by 5 watts spans one fifth of the allowed 5 to 30 watt range. A 20 percentage point change in PRB share also spans one fifth of its range. Without scaling, the numerical distance depends on whether power is entered in watts or another unit.\par
+\begin{equation}
+x_i^p=(p_i-5)/25,\quad x_i^s=s_i,\quad p_i=5+25x_i^p
+\end{equation}
+\noindent In this notation x is the normalized decision, a is a proposal and v is the previous normalized decision. Operator weights are positive and sum to one. The normalized inputs are\par
+\begin{equation}
+a_1=(1,0.2,0.8,0.2)^T,\quad a_2=(0.2,0.2,0.5,0.3)^T
+\end{equation}
+\begin{equation}
+a_3=(0.4,0.8,0.4,0.6)^T,\quad v=(0.6,0.4,0.55,0.45)^T
+\end{equation}
+\subsection*{Extending the order to several cells}
+\noindent With M cells and N slices per cell, the dimension is d = 2MN. Stack all powers in cell order, then all shares in the same order. Column k of the d by K input matrix is the proposal from xApp k. The index of slice n in cell m is (m-1)N+n for power and MN+(m-1)N+n for its share.\par
+\clearpage
+\section*{4   Physical and operational constraints}
+\subsection*{Individual limits and shared budgets}
+\noindent A 30-watt request for one slice and 25 watts for another both pass their individual limits. Together they exceed a 40-watt budget. The feasible set must enforce both kinds of restrictions. The following are simulation assumptions for each cell m and active slice n.\par
+\begin{equation}
+P_{\min}\le p_{mn}\le P_{\max},\quad \sum_n p_{mn}\le P_{\mathrm{tot}}
+\end{equation}
+\begin{equation}
+s_{min,n}\le s_{mn}\le 1,\quad \sum_n s_{mn}\le 1
+\end{equation}
+\noindent In the example, the powers lie between 5 and 30 watts. The share floors are 15\% and 20\%. The operator can leave capacity unassigned. At low demand that may be sensible. At high demand it can leave requests unserved. A minimum share cannot guarantee latency.\par
+\subsection*{Limits on movement}
+\noindent In one interval, a slice can change by at most 12 watts and 35 percentage points. Convert those steps to 0.48 and 0.35 in normalized units. Let L and U be static lower and upper bounds and let the vector of step limits be denoted by delta.\par
+\begin{equation}
+l_j=\max(L_j,v_j-\Delta_j),\quad r_j=\min(U_j,v_j+\Delta_j)
+\end{equation}
+\begin{equation}
+B_p=(P_{\mathrm{tot}}-NP_{\min})/(P_{\max}-P_{min}),\quad B_s=1
+\end{equation}
+\noindent The feasible set at time t consists of the box from l to r and one power and one share budget per cell. For Table 1 the power budget is 1.2. The resulting bounds are\par
+\begin{equation}
+l=(0.12,0,0.20,0.20)^T,\quad r=(1,0.88,0.90,0.80)^T
+\end{equation}
+\subsection*{Recursive feasibility}
+\noindent Require a positive power range, a total power budget at least N times the minimum power, share floors summing to at most one and a feasible initial action. With fixed static limits, the previous action satisfies every budget. Repeating it produces zero movement and satisfies each nonnegative step limit. By induction, every continuous problem is feasible. Changing budgets and binary admission rules require separate checks.\par
+\clearpage
+\section*{5   Absolute disagreement as a linear program}
+\noindent For a residual z, absolute loss adds magnitudes. Squared loss adds their squares. Doubling a single error doubles its absolute cost and quadruples its squared cost. These choices favor different compromises.\par
+\begin{equation}
+\|z\|_1=\sum_j |z_j|,\quad \|z\|_2^2=\sum_j z_j^2
+\end{equation}
+\subsection*{An exact reformulation}
+\noindent Suppose an app asks for 0.50. Replace the absolute error by a variable e with two lower bounds. For a decision of 0.30 these bounds are -0.20 and 0.20. The smallest feasible e is 0.20. The same reasoning applies to every coordinate [3].\par
+\begin{equation}
+e\ge x-0.50,\quad e\ge 0.50-x
+\end{equation}
+\noindent For each feasible action x, minimize the following expression over the auxiliary variables. Then optimize jointly over x and e.\par
+\begin{equation}
+J_1(x)=\sum_k w_k\|x-a_k\|_1,\quad \min_{x,e}\sum_{k,j}w_k e_{kj}
+\end{equation}
+\begin{equation}
+-e_{kj}\le x_j-a_{kj}\le e_{kj},\quad e_{kj}\ge 0
+\end{equation}
+\noindent At any optimum, positive weights force every auxiliary variable to its smallest allowed value. This proves exact equivalence. The LP has d+Kd variables. The radio equations remain in the simulator. Use MATLAB linprog and recompute the loss directly from the returned vector.\par
+\subsection*{Why the first power is 15 watts}
+\noindent Sort the requests by power. The weight at 10 W is 0.35. At 15 W the cumulative weight reaches 0.60, crossing one half. The weighted median is therefore 15 W. For Table 1, all four coordinate medians together pass the constraints. The result is 15 W, 10 W, 50\% and 30\%. The absolute residual sums for the three apps are 1, 0.2 and 1, giving a weighted objective of 0.72. If a joint budget binds, separate medians may be infeasible.\par
+\subsection*{Handling ties}
+\noindent Equal weights at 0.2 and 0.8 make every point between them optimal. First record the minimum cost. Then minimize absolute movement from v while keeping the original cost within a declared tolerance of that minimum. Resolve remaining ties in a fixed coordinate order. Include any secondary solve in the runtime.\par
+\clearpage
+\section*{6   Quadratic disagreement and smoothing}
+\subsection*{How much should the previous action matter?}
+\noindent Squared loss favors a weighted mean. A quadratic switching cost [12] lets the controller trade agreement with today's proposals against movement from the last executed action. A hard slew limit prohibits excessive jumps. The penalty discourages smaller changes too.\par
+\begin{equation}
+J_2(x)=\sum_k w_k\|x-a_k\|_2^2+\rho\|x-v\|_2^2,\quad \rho\ge 0
+\end{equation}
+\noindent Define the weighted input g and expand the squares. C collects terms independent of x. MATLAB quadprog takes the quadratic matrix H and the linear coefficient f.\par
+\begin{equation}
+g=\sum_k w_k a_k+\rho v,\quad J_2(x)=(1+\rho)x^T x-2g^T x+C
+\end{equation}
+\begin{equation}
+H=2(1+\rho)I,\quad f=-2g,\quad \nabla J_2(x)=Hx+f
+\end{equation}
+\noindent Every nonzero direction has strictly positive curvature. The Hessian is positive definite and the feasible set is convex, so the optimal action is unique [3,4]. Recompute the full cost after solving because the constant C is absent from the solver objective.\par
+\subsection*{Completing the square}
+\begin{equation}
+b=g/(1+\rho),\quad J_2(x)=(1+\rho)\|x-b\|_2^2+C'
+\end{equation}
+\noindent The solution is the feasible point closest to b in Euclidean distance. With zero smoothing, the first power averages to 0.40(30)+0.35(10)+0.25(15) = 19.25 watts. The last action used 20 watts. With a smoothing coefficient of 0.2 the new target becomes (19.25+0.2(20))/1.2 = 19.375 watts. Both targets satisfy the constraints in this example.\par
+\subsection*{A test that separates two effects}
+\noindent Run the LP against the QP with zero smoothing first. Then vary the smoothing coefficient with the squared loss held fixed. A temporary spike tests disturbance suppression. A permanent change in traffic tests whether the same penalty delays a legitimate response. Smaller movements alone do not establish closed-loop stability.\par
+\clearpage
+\section*{7   Deriving the KKT projection}
+\noindent Each cell has one power block and one share block. The separate budgets allow 2M independent projections. For a single block, minimize half the squared distance to b within bounds l and r and a sum budget B. Let the lower, upper and budget multipliers be nonnegative.\par
+\subsection*{Stationarity and complementary slackness}
+\begin{equation}
+L=\tfrac12\|x-b\|_2^2+\sum_i\mu_i(l_i-x_i)+\sum_i\nu_i(x_i-r_i)+\lambda(\sum_i x_i-B)
+\end{equation}
+\begin{equation}
+x_i-b_i-\mu_i+\nu_i+\lambda=0
+\end{equation}
+\begin{equation}
+\mu_i(l_i-x_i)=0,\quad \nu_i(x_i-r_i)=0,\quad \lambda(\sum_i x_i-B)=0
+\end{equation}
+\noindent At an interior coordinate both bound multipliers vanish. At either boundary the corresponding multiplier corrects the excess. Combining these cases gives\par
+\begin{equation}
+x_i=\min(r_i,\max(l_i,b_i-\lambda))
+\end{equation}
+\begin{equation}
+\mu_i=\max(0,l_i-b_i+\lambda),\quad \nu_i=\max(0,b_i-\lambda-r_i)
+\end{equation}
+\subsection*{Finding the common shift}
+\noindent Start with zero shift. If the clipped sum fits, stop. Otherwise use a lower endpoint of zero and an upper endpoint equal to the largest difference between the target and its lower bound. At that upper endpoint every coordinate is at its floor. Feasibility makes the upper endpoint safe.\par
+\noindent At each midpoint, increase the lower endpoint if the sum exceeds B. Otherwise decrease the upper endpoint. Return the feasible upper endpoint. The sum is continuous and nonincreasing. Several shifts can yield the same unique decision when every coordinate lies on a bound.\par
+\subsection*{Numerical accuracy}
+\noindent After h halvings the interval width is the original width divided by two to the power h. Clipping cannot enlarge a change in shift, so that width also bounds the maximum coordinate error in exact arithmetic. Projection work is proportional to MNh after the weighted mean is computed. Check actual floating-point errors, multiplier signs, stationarity, feasibility and complementary slackness against the scaled problem.\par
+\clearpage
+\section*{8   Optional admission by mixed-integer programming}
+\noindent The optional mixed-integer linear program (MILP) chooses which proposals enter the compromise. Set the binary variable y to one for inclusion and zero for exclusion in this interval. A fee discourages rejecting every request. The common physical constraints remain in force.\par
+\begin{equation}
+\min_{x,e,y}\sum_{k,j}w_k e_{kj}+\sum_k c_k(1-y_k)
+\end{equation}
+\begin{equation}
+|x_j-a_{kj}|\le e_{kj}+M_{kj}(1-y_k),\quad e_{kj}\ge0
+\end{equation}
+\begin{equation}
+y_k\in\{0,1\},\quad c_k=\tau d w_k
+\end{equation}
+\subsection*{1. Set the conditional bounds}
+\noindent Expand each absolute value into two linear inequalities. With admission the ordinary LP bounds hold. For an excluded request, the following bound permits zero error throughout the coordinate interval.\par
+\begin{equation}
+M_{kj}=\max(|l_j-a_{kj}|,|r_j-a_{kj}|)
+\end{equation}
+\noindent This is tight for the box alone. Joint constraints may allow a smaller bound. Compare the continuous relaxation against the integer objective with the same exclusion cost constant restored.\par
+\subsection*{2. Calibrate the rejection fee}
+\noindent The parameter tau is a tolerated mean absolute error per coordinate. Sweep it and record the accepted set. A rejection can reflect operator policy or legitimate disagreement. Fault detection requires separate evidence.\par
+\subsection*{3. Check admission feasibility}
+\noindent If policy forbids apps k and h together, enforce the pairwise inequality below. Ordinary numerical disagreements do not create policy edges.\par
+\begin{equation}
+y_k+y_h\le1,\quad \sum_k y_k\ge K_{\min}
+\end{equation}
+\noindent Three mutually exclusive apps cannot meet a requirement to accept two. Check that the graph contains an independent set of the required size. Without edges, requiring K minus one admissions permits a single rejection.\par
+\subsection*{4. Preserve the core experiment}
+\noindent Keep intlinprog in a separate module. Record incumbent feasibility, solver status, gap and timing. Test that forcing all admissions without edges reproduces the LP. Disable the module if these checks fail. The LP, QP and projection tests remain independent.\par
+\clearpage
+\section*{9   Worked decisions and numerical checks}
+\subsection*{Continuous solutions}
+\noindent The three methods below use the same input and constraints from Table 1. The first row leaves one fifth of the resources unassigned. The second and third rows show the effect of changing the smoothing parameter alone.\par
+\textit{Table 2. Expected physical actions, rounded for display.}\par
+\begin{center}\small\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}\toprule
+Method & Power 1 & Power 2 & Share 1 & Share 2 & Allocated \\\midrule
+LP & 15 W & 10 W & 50\% & 30\% & 80\% \\
+QP, rho = 0 & 19.25 W & 13.75 W & 59.50\% & 33.50\% & 93\% \\
+QP, rho = 0.2 & 19.375 W & 13.958 W & 58.75\% & 35.42\% & 94.17\% \\\bottomrule\end{tabular*}\end{center}
+\noindent The full squared objectives are 0.25135 and approximately 0.25445833 respectively. The penalty changes between rows, so use a common external metric when comparing performance.\par
+\subsection*{A binding budget test}
+\noindent Requested shares of 65\% and 50\% exceed the budget by 15 percentage points. With no binding individual limit, subtract 7.5 points from each. The projection gives 57.5\% and 42.5\%. If the first share must stay above or at 60\%, the solution becomes 60\% and 40\%.\par
+\subsection*{Why the optional model needs a tie rule}
+\noindent Set tau to 0.2, require two or more admissions and use no policy edges. With two admitted requests, the feasible request carrying more weight minimizes their absolute loss.\par
+\textit{Table 3. All admissible patterns for three applications.}\par
+\begin{center}\small\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}\toprule
+Excluded & Disagreement & Fee & Cost & Power \\\midrule
+None & 0.72 & 0.00 & 0.72 & 25 W \\
+Throughput & 0.30 & 0.32 & 0.62 & 20 W \\
+Energy saving & 0.50 & 0.28 & 0.78 & 40 W \\
+Fairness & 0.42 & 0.20 & 0.62 & 40 W \\\bottomrule\end{tabular*}\end{center}
+\noindent Excluding throughput costs 0.25(1.2)+0.32 = 0.62. Excluding fairness costs 0.35(1.2)+0.20 = 0.62. One optimal action uses twice the transmit power of the other. Log both outcomes before applying the movement tie-break. Radio performance needs its own evaluation.\par
+\clearpage
+\section*{10   Robustness to faulty requests}
+\subsection*{A small example}
+\noindent Three equally weighted applications request 0.3. Both continuous methods return 0.3. Change one request to 0.9. With loose bounds and zero smoothing, the median stays at 0.3 and the mean rises to 0.5. In this case the change of one request leaves the LP decision unchanged.\par
+\subsection*{A conditional LP guarantee}
+\noindent Let H contain the reliable applications. Let alpha be the total weight outside H. Choose a feasible reference action and let D be the distance from that reference to any exact LP optimum.\par
+\begin{equation}
+D=\|x^*-x_0\|_1,\quad \alpha=\sum_{k\notin H} w_k
+\end{equation}
+\noindent For each reliable application the triangle inequality yields the following lower bound on the increase in absolute loss.\par
+\begin{equation}
+\|x^*-a_k\|_1-\|x_0-a_k\|_1\ge D-2\|a_k-x_0\|_1
+\end{equation}
+\noindent Every other proposal can save at most D. Multiply by the weights and sum. Optimality supplies the upper bound of zero because the reference is feasible.\par
+\begin{equation}
+0\ge J_1(x^*)-J_1(x_0)\ge(1-2\alpha)D-2\sum_{k\in H} w_k\|a_k-x_0\|_1
+\end{equation}
+\noindent When the total faulty weight is less than one half, division by a positive number gives\par
+\begin{equation}
+D\le 2\sum_{k\in H}w_k\|a_k-x_0\|_1/(1-2\alpha)
+\end{equation}
+\noindent If the reliable proposals agree exactly on the feasible reference, the right side is zero. At exactly one half a tie is possible. If the reliable proposals disagree, their spread controls how informative the bound is. Add any allowed objective error to the numerator before applying this argument to an approximate solve.\par
+\subsection*{Where the guarantee ends}
+\noindent The result concerns a single continuous LP decision. Admission changes the contributing set. Closed-loop methods can develop different histories and hence different feasible sets. A proposal far from the others may express a legitimate minority objective. Test each of these effects separately before drawing conclusions about network performance.\par
+\clearpage
+\section*{11   Wireless evaluation outside the arbiter}
+\subsection*{A reproducible reference model}
+\noindent Treat each slice as one representative receiver. Within a cell place slices in fixed order in adjacent frequency intervals of lengths equal to their shares, leaving any remainder idle. Assume uniform power over each assigned interval and full transmission during the step. These choices specify a simplified simulation.\par
+\noindent For receiver i, let W be allocated bandwidth, B the total cell bandwidth, g the linear channel power gain, m(i) the serving cell and o the fractional frequency overlap. Sum interference only from active slices j in other cells. A foreign transmitter contributes the fraction of its power overlapping the receiving band.\par
+\begin{equation}
+W_i=B s_i,\quad I_i=\sum_j p_j g_{i,m(j)} o_{ij}/s_j
+\end{equation}
+\begin{equation}
+\gamma_i=p_i g_{i,m(i)}/(N_0 W_i+I_i)
+\end{equation}
+\begin{equation}
+C_i=W_i\log_2(1+\gamma_i),\quad R_i=\min(C_i,D_i)
+\end{equation}
+\noindent Here N with subscript zero is the noise spectral density. The Shannon expression estimates capacity in bits per second. D is offered demand and R is delivered rate. This average interference model omits scheduling details. For zero bandwidth set service to zero and avoid divisions by zero.\par
+\subsection*{Energy and fairness}
+\noindent For active cells use a fixed circuit term and a slope multiplying total transmit power. The energy per step is the resulting supply power times the interval. Compute bits per joule over a run by dividing total delivered bits by total energy.\par
+\begin{equation}
+E=\Delta t\sum_m(P_0+a\sum_n p_{mn}),\quad J=(\sum_i R_i)^2/(n\sum_i R_i^2)
+\end{equation}
+\noindent The Jain index J uses the n receivers with positive demand. Record undefined ratios explicitly. High fairness in delivered rate and high demand satisfaction answer different questions.\par
+\subsection*{One-link arithmetic check}
+\noindent For the LP action, use 1 MHz, gains of 1.0 and 0.3 times ten to the power -10, a noise density of ten to the power -15 W/Hz and no other cells. With demands of 1.0 and 0.2 Mbit/s, the SINRs are 3 and 1. The capacities are 1.0 and 0.3 Mbit/s. A 50 W circuit term and slope 2 give 100 W of supply power. In 0.1 s, 120,000 bits and 10 joules give 12,000 bits/J. These are test inputs, not field measurements.\par
+\clearpage
+\section*{12   Experiments and evidence}
+\subsection*{Baselines and paired runs}
+\noindent Compare projected highest-priority selection, projected unweighted averaging, the LP and the QP. Resolve priority ties by a fixed index. With uniform weights and zero smoothing the QP must reproduce the projected mean. KKT and quadprog solve the same problem. Report the optional MILP separately.\par
+\noindent Start with a common previous action and identical clean proposals. Inject a known fault into one copy only. Then run closed-loop trials with the same initial action and external traces, letting each method update its own history. Mark failed solves and fallback actions explicitly.\par
+\subsection*{Three levels of evaluation}
+\textbf{1. Optimization}\par
+\noindent Check maximum constraint violations, KKT residuals and the difference between the two QP implementations. Report the median, 95th and 99th percentiles of runtime and deadline misses on one reference machine. Solver timing excludes other parts of the control loop.\par
+\textbf{2. Arbitration}\par
+\noindent Compute paired fault deviation and total variation on normalized actions. The first metric averages absolute clean-to-fault changes over all coordinates and steps. The second averages movement between consecutive decisions.\par
+\begin{equation}
+D_{\mathrm{fault}}=\sum_{t=1}^T\|x_t^{\mathrm{fault}}-x_t^{\mathrm{clean}}\|_1/(Td)
+\end{equation}
+\begin{equation}
+TV=\sum_{t=2}^T\|x_t-x_{t-1}\|_1/((T-1)d)
+\end{equation}
+\noindent Measure recovery after a real demand step as well. If admission is enabled, record correct and false exclusions using the injected fault labels.\par
+\textbf{3. Wireless service}\par
+\noindent Report throughput, served demand divided by offered demand, bits per joule, fairness and the mean fraction of assigned PRBs. Interpret unassigned capacity alongside demand.\par
+\subsection*{Proposed pilot}
+\noindent Begin with one cell and two slices. Repeat with three cells, then vary the application count across 3, 5, 10 and 15. Test single spikes, persistent drift and a genuine demand step. Sweep faulty weight around 0.5 and smoothing from 0 to 2. Time a short trial before scheduling 1,000 steps at 100 ms per step and 30 paired seeds. Report actual run counts and uncertainty across seeds.\par
+\clearpage
+\section*{13   Scope, limitations and discussion}
+\subsection*{What the course version assumes}
+\textbf{Complete proposals}\par
+\noindent Every application submits every coordinate. A real application may control only a subset. A later model could mask absent entries and rederive the projection with coordinate-specific weights. A coordinate with no requests would need a defined fallback.\par
+\textbf{Uniform range scaling}\par
+\noindent Normalization equates equal fractions of each numerical range. The service impact of five watts may differ from that of twenty percentage points of PRB share. Future work can vary the relative scaling and measure its effect under matched demand.\par
+\textbf{Active slices and independent power budgets}\par
+\noindent A positive power floor keeps slices active. The example uses 5 W as a scenario choice. It cannot estimate savings from fully deactivating a slice. Separate power and share budgets preserve the independent KKT projections but can concentrate high power into a narrow band. A power spectral density cap would couple those blocks.\par
+\textbf{Physical interpretation}\par
+\noindent The model represents continuous PRB shares and simulated slice powers. It does not demonstrate device support for those exact commands, integer scheduling performance, or a URLLC latency guarantee. Evaluate discrete scheduling and device interfaces before deployment claims.\par
+\subsection*{What each team member should be able to defend}
+\noindent A should explain why repeating a feasible action preserves feasibility under static limits. B should reproduce the weighted median, state the condition on faulty weight and explain an admission tie. C should derive the clipping rule and explain why the action can be unique even when the multiplier is not. D should reproduce the single-cell energy calculation and explain why idle resources can coexist with full service.\par
+\subsection*{Conclusion}
+\noindent The example separates three choices. Absolute disagreement can preserve a shared feasible request. Quadratic disagreement blends proposals and permits explicit control over movement. Admission can produce tied actions with markedly different power demands. The next experiment is to measure those differences under matched traffic, with all optional admission code disabled in the core run.\par
+\clearpage
+\section*{References}
+\small
+\textit{The first ten entries follow the proposal order. Entries 11 and 12 support the conflict taxonomy and the quadratic movement penalty.}\par
+\noindent [1] M. Polese, L. Bonati, S. D'Oro, S. Basagni and T. Melodia. Understanding O-RAN: Architecture, Interfaces, Algorithms, Security, and Research Challenges. IEEE Communications Surveys \& Tutorials, 25(2), 1376-1411, 2023. doi:10.1109/COMST.2023.3239220.\par
+\noindent [2] P. Brach del Prever, S. D'Oro, L. Bonati, M. Polese, M. Tsampazi, H. Lehmann and T. Melodia. PACIFISTA: Conflict Evaluation and Management in Open RAN. IEEE Transactions on Mobile Computing, 24(10), 10590-10605, 2025. doi:10.1109/TMC.2025.3570632.\par
+\noindent [3] S. Boyd and L. Vandenberghe. Convex Optimization. Cambridge University Press, 2004. Chapters 4, 5, 6 and 8.\par
+\noindent [4] J. Nocedal and S. J. Wright. Numerical Optimization. Second edition, Springer, 2006. Chapters 12 and 16.\par
+\noindent [5] C. Adamczyk and A. Kliks. Conflict Mitigation Framework and Conflict Detection in O-RAN Near-RT RIC. IEEE Communications Magazine, 61(12), 2023. doi:10.1109/MCOM.018.2200752.\par
+\noindent [6] A. Wadud, F. Golpayegani and N. Afraz. xApp-Level Conflict Mitigation in O-RAN, a Mobility Driven Energy Saving Case. arXiv:2411.03326, 2024.\par
+\noindent [7] A. Zolghadr, J. F. Santos, L. A. DaSilva and J. Kibi\l{}da. Learning and Reconstructing Conflicts in O-RAN: A Graph Neural Network Approach. arXiv:2412.14119, 2024.\par
+\noindent [8] M. Al Shami, J. Yan and E. T. Fapi. O-RAN xApps Conflict Management using Graph Convolutional Networks. arXiv:2503.03523, 2025.\par
+\noindent [9] L. Xia, R. Q. Hu, P. S. Kudyba, Z. An and H. Sun. xTRUCE: A Provably Safe Arbiter for Multi-xApp Conflict Mitigation in Agentic O-RAN. arXiv:2608.28532, 2026.\par
+\noindent [10] A. Wadud, F. Golpayegani and N. Afraz. Cost-Aware Conflict Triage for xApp Control Conflicts in Open RAN. arXiv:2610.15310, 2026.\par
+\noindent [11] ETSI. O-RAN Near-RT RIC Architecture. TS 104 301 V7.0.0, Annex A, October 2026.\par
+\noindent [12] Y. Zhang, Q. Liu, J. Sun and C. Wu. The optimal dynamic regret for smoothed online convex optimization with squared L2 norm switching costs. Journal of the Franklin Institute, 360(6), 4297-4330, 2023. doi:10.1016/j.jfranklin.2023.02.013.\par
+\end{document}
