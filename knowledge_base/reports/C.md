@@ -2,7 +2,7 @@
 
 ## 1. Scope and Mathematical Basis
 
-This package implements the **Pure Weighted Quadratic Disagreement** arbiter under the v2 normalized interface, following [MATH404_C_Pure_QP_Analytical_Verification.md](../../MATH404_C_Pure_QP_Analytical_Verification.md):
+This package implements the **Pure Weighted Quadratic Disagreement** arbiter under the v2 normalized interface, following [MATH404_C_Pure_QP_Analytical_Verification.md](../MATH404_C_Pure_QP_Analytical_Verification.md):
 
 $$
 \min_{x \in \mathcal{U}_t} \; J(x) = \sum_{k=1}^{K} w_k \|x - a_k\|_2^2, \qquad
@@ -20,7 +20,7 @@ $$
 
 ## 2. Public MATLAB API & Contract
 
-All files sit strictly inside `qp/`, `tests/`, `results/C/`, and `report/C.md`:
+All files sit strictly inside `qp/`, `tests/`, `results/C/`, and `../knowledge_base/reports/C.md`:
 
 | File | Public Signature / Purpose | Dependencies |
 |---|---|---|

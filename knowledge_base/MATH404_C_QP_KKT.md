@@ -1,57 +1,63 @@
-# B | Linear programming and robustness
+# C | Quadratic programming and KKT
 
-Formulate absolute disagreement as an LP. Establish the conditions for fault resistance and show where they fail. Use the fixture independently of the QP and simulator.
+Solve one QP independently by two methods and explain why the decisions agree. Provide A with projection for the baselines. Start with the fixture before the driver is ready.
 
 ## Deliverables
 
-Send `lp/solve_lp.m`, `lp/lp_cost.m` and `tests/test_B.m` to A on day 2. C reviews. Save the deviation-versus-faulty-weight plot script, source data, residuals and tie cases in `results/B/`. Write the epigraph, proof and 50% counterexample in `report/B.md`.
+- Day 2 — Send A `qp/solve_qp.m`, `qp/project_blocks.m` and the signature of `qp/solve_kkt.m`. If projection is unfinished, send the interface and fixture so A can use known outputs.
+- Day 3 — Deliver `tests/test_C.m` and a comparison table. On day 5 submit residuals, step-response data and plots in `results/C/` and derivations and results in `../knowledge_base/reports/C.md`. B reviews.
+- Use quadprog in solve_qp. Use only analytical projection in solve_kkt. Keep project_blocks independent of quadprog.
 
-## MATLAB implementation
+## 1. Quadratic formulation
 
-1. Read cfg.con and obtain [d,K] from size(U_prop). Stack $z=[x;e(:)]$ with d×K errors in column order. Return the first d entries as the action.
-2. Impose $x-a_k\le e_k$ and $a_k-x\le e_k$. Positive weights make each error equal its absolute deviation at the optimum.
-3. Assemble the primary LP below. Add status checks and tie-breaking.
+$$
+J(x)=\sum_k w_k\|x-a_k\|_2^2+\rho\|x-v\|_2^2,\qquad \rho\ge0.
+$$
+
+The first term measures disagreement. The second penalizes movement even within permitted limits. Start at rho=0 to isolate the loss choice. Derive the gradient by hand. Since weights sum to one, $H=2(1+\rho)I$ is positive definite and the optimum is unique whenever feasible.
 
 ~~~matlab
-[d,K] = size(U_prop);
 c = cfg.con;
-R = repmat(speye(d),K,1);
-I = speye(d*K);
-f = [zeros(d,1); kron(w,ones(d,1))];
-A = [c.Aineq sparse(size(c.Aineq,1),d*K); R -I; -R -I];
-b = [c.bineq; U_prop(:); -U_prop(:)];
-lo = [c.lb; zeros(d*K,1)];
-hi = [c.ub; inf(d*K,1)];
-[z,J,flag] = linprog(f,A,b,[],[],lo,hi,optimoptions('linprog','Display','none'));
-% Check flag and nonempty z before indexing.
+d = size(U_prop,1);
+g = U_prop*w + cfg.rho*u_prev;
+H = 2*(1+cfg.rho)*speye(d);
+f = -2*g;
+[x,fval,flag] = quadprog(H,f,c.Aineq,c.bineq,[],[],c.lb,c.ub,[], ...
+    optimoptions('quadprog','Display','none'));
+% Only after checking success:
+J = sum((x-U_prop).^2,1)*w + cfg.rho*sum((x-u_prev).^2);
+b = g/(1+cfg.rho);
 ~~~
 
-4. Recompute `sum(abs(x-U_prop),1)*w` and compare with the solver value. Check cell constraints, preserve the original flag and include tie-breaking in runtime.
-5. For multiple optima, retain $f^Tz\le J^*+\epsilon$. Introduce nonnegative $h\ge\pm(x-v)$ and minimize their sum to select the least movement. Resolve remaining ties in fixed coordinate order while preserving earlier optima within tolerance. Document when the second stage runs. Distinct actions can have the same optimal cost.
+Return J in sol.objective. The solver’s fval omits $\sum_k w_k\|a_k\|^2+\rho\|v\|^2$. Restore this constant before comparing objectives.
 
-## Acceptance tests
+## 2. Projection and KKT derivation
 
-- [ ] Verify $x=(.4,.2,.5,.3)$ and $0.4(1)+0.35(0.2)+0.25(1)=0.72$, allowing secondary-solve tolerance.
-- [ ] Set every share proposal to (0.65,0.50). The final sum must be at most one. Minimum absolute share loss is 0.15 and several actions may attain it.
-- [ ] For equally weighted scalar requests 0.2 and 0.8, all intermediate points are optimal. With previous action 0.55 the movement tie-break should return 0.55.
-- [ ] Fix two columns at one feasible reference. Move the third along one coordinate to another feasible point. Sweep its weight through 0.1, 0.3, 0.49, 0.50, 0.51 and 0.7. Split the remainder equally. Plot deviation and repeat with slight disagreement between healthy proposals.
-- [ ] Reject missing data and NaNs explicitly. Return a clear failure for infeasible constraints.
+Complete the square to minimize $\frac12\|x-b\|^2$ over the same constraints. Each row of con.Aineq selects a disjoint block by its unit entries. Read the corresponding cap from con.bineq. Check that each coordinate belongs to exactly one row.
 
-## Single-step guarantee
+1. Verify $l\le r$ and $\sum l_i\le B$ for each block. Report infeasibility explicitly.
+2. Compute $x_i=\min(r_i,\max(l_i,b_i-\lambda))$ at $\lambda=0$. Accept if the sum fits the cap.
+3. Otherwise bisect from lo=0 to hi=max(b−l) within the block. The sum is nonincreasing. Raise lo when the midpoint sum exceeds B and lower hi otherwise. Use hi for feasibility. Stop at width ≤tol or 80 iterations. Report nonconvergence if the tolerance is unmet.
+4. Restore coordinate order. Return per-row lambda, iterations and converged in info. Derive the transformed multipliers $\mu=(l-b+\lambda)_+$ and $\nu=(b-\lambda-r)_+$.
 
-Let $H$ denote healthy xApps, $\alpha$ the remaining weight, $x_0$ a feasible reference and $D=\|x^*-x_0\|_1$. By the triangle inequality each healthy loss increases by at least $D-2\|a_k-x_0\|_1$. Each other loss can decrease by at most D. Weight and sum these changes. Optimality relative to the reference gives
+| Block test | Residual |
+|---|---|
+| Primal | Maximum of zero and all entries of $l-x,x-r,\sum x-B$ |
+| Dual | Largest violation of multiplier nonnegativity |
+| Stationarity | $\|x-b-\mu+\nu+\lambda\mathbf1\|_\infty$ |
+| Complementarity | Largest absolute value among $\mu_i(l_i-x_i),\nu_i(x_i-r_i),\lambda(\sum_i x_i-B)$ |
 
-$$
-(1-2\alpha)D\le2\sum_{k\in H}w_k\|a_k-x_0\|_1.
-$$
+Scale multipliers by $2(1+\rho)$ for comparison with the original objective. Several shifts may yield the same decision when all coordinates hit bounds.
 
-If $\alpha<0.5$ and healthy proposals coincide at the reference, D is zero. Add the objective tolerance to the right side for an approximate feasible solution. Evaluate closed-loop behavior separately. This LP bound provides no MILP or service guarantee.
+## 3. Acceptance tests
 
-## Optional admission module
+- [ ] Verify the shared actions and full objectives of 0.25135 at rho=0 and 0.2544583333333333 at rho=0.2. Compare decisions and costs. Start with coordinate tolerance $10^{-6}$, investigate discrepancies against quadprog settings and log actual residuals.
+- [ ] With unit cap and [0,1] bounds, project (0.65,0.50) to (0.575,0.425). Raising the first minimum to 0.60 gives (0.60,0.40).
+- [ ] For $b=(1,0.3), l=(0,0.2), r=(0.6,1), B=0.8$, every shift from 0.1 through 0.4 yields (0.6,0.2) within precision.
+- [ ] Test three cells and seeded random cases. Report maximum errors per run alongside averages. Match A’s projected average at equal weights and rho=0.
+- [ ] From a common start test a one-step pulse and a sustained change for rho values 0, 0.2, 1 and 2. Report movement and time to enter a declared band around the new decision. Record any failures to reach it.
 
-After the core passes, isolate `solve_milp.m` and its tests in `optional/milp/`. Use intlinprog with binary admission per xApp and exclusion cost $c_k=\tau d w_k$. Relax both signed error bounds with $e_{kj}+M_{kj}(1-y_k)$ where $M_{kj}$ is the larger distance from the proposal to either coordinate bound. Enforce minimum admission and any pairwise exclusions. Check graph compatibility with the required count. Restore the constant $\sum c_k$ in the returned cost.
-
-For the fixture use $\tau=0.2$, at least two admissions and no graph. Admitting all costs 0.72. Excluding the first, second or third costs 0.62, 0.78 or 0.62 respectively. Show both 20 W and 40 W solutions before tie-breaking. If the team cannot reproduce and explain both by day 5, submit LP alone. Keep the LP independent of all optional files.
+Explain the difference between hard movement bounds and smoothing, and how separate power and share blocks enable projection. Reduced movement alone cannot establish network stability.
 
 ## Shared MATLAB interface · v1
 
@@ -121,6 +127,6 @@ test_integration
 
 ## Handoff
 
-Provide MATLAB sources, a one-command test with actual results, plot data and plotting code, and a report section covering assumptions, equations, findings and limitations. Use relative paths and avoid base workspace dependencies or reseeding inside solvers. Write to `results/<role>/` and `report/<role>.md`. Record MATLAB and toolbox versions, disclose failing tests and separate mock data from measurements.
+Provide MATLAB sources, a one-command test with actual results, plot data and plotting code, and a report section covering assumptions, equations, findings and limitations. Use relative paths and avoid base workspace dependencies or reseeding inside solvers. Write to `results/<role>/` and `../knowledge_base/reports/<role>.md`. Record MATLAB and toolbox versions, disclose failing tests and separate mock data from measurements.
 
 Explain each mathematical step independently, keep optional modules removable and support claims with proof, saved experiments or appropriate references. Agree on any filename or tolerance changes as a team. Use `MATH404_Project_Design.md` for the formulation.

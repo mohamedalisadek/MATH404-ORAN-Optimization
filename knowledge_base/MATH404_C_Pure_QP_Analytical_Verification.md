@@ -663,7 +663,7 @@ From the project root:
 python oran_blackbox_arbiter/tests/verify_pure_qp_kkt.py
 ~~~
 
-**MATLAB verification status (updated after Antigravity's handoff):** The initial ChatGPT-hosted MATLAB startup failed with MathWorks service error 5202. Subsequently, Antigravity implemented the production v2 solvers and successfully ran MATLAB R2026a Update 4 (26.1.0.3312084) with Optimization Toolbox. The saved MATLAB log and report document 8 deterministic fixture/corner cases plus 80 seeded random multicell cases, 15 expanded original-constraint quadprog checks, and malformed/infeasible-input tests, all passed. Maximum QP-versus-KKT action difference was 1.8647e-9; full objective difference was 2.4649e-11; maximum analytical KKT residual was 1.1140e-13. These are the recorded Antigravity MATLAB results, not a rerun by the author of this document. See [Member C implementation and results](oran_blackbox_arbiter/report/C.md), [MATLAB test log](oran_blackbox_arbiter/results/C/test_C_log.txt), and [case results](oran_blackbox_arbiter/results/C/c_verification_cases.csv).
+**MATLAB verification status (updated after Antigravity's handoff):** The initial ChatGPT-hosted MATLAB startup failed with MathWorks service error 5202. Subsequently, Antigravity implemented the production v2 solvers and successfully ran MATLAB R2026a Update 4 (26.1.0.3312084) with Optimization Toolbox. The saved MATLAB log and report document 8 deterministic fixture/corner cases plus 80 seeded random multicell cases, 15 expanded original-constraint quadprog checks, and malformed/infeasible-input tests, all passed. Maximum QP-versus-KKT action difference was 1.8647e-9; full objective difference was 2.4649e-11; maximum analytical KKT residual was 1.1140e-13. These are the recorded Antigravity MATLAB results, not a rerun by the author of this document. See [Member C implementation and results](reports/C.md), [MATLAB test log](../oran_blackbox_arbiter/results/C/test_C_log.txt), and [case results](../oran_blackbox_arbiter/results/C/c_verification_cases.csv).
 
 ## 7. MATLAB cross-check procedure (Pure QP only)
 
@@ -687,7 +687,7 @@ Using an expanded original A matrix in quadprog is also valid (all static, slew 
 
 ## 8. Remaining course work and limitations
 
-- Production Member C numerical QP and analytical solver have been implemented under the v2 normalized interfaces (see qp/ and report/C.md). The old phase-1 solver and original shared instructions contain the previous extended-QP scope; this document supersedes that scope for Member C.
+- Production Member C numerical QP and analytical solver have been implemented under the v2 normalized interfaces (see qp/ and ../knowledge_base/reports/C.md). The old phase-1 solver and original shared instructions contain the previous extended-QP scope; this document supersedes that scope for Member C.
 - Reproduce the hand derivations, including the multiplier scale and the certificate mapping, in the student's own notes. Attribute the AI assistance as disclosed above.
 - MATLAB quadprog cross-verification on hand fixtures and seeded multicell cases is complete in the saved Antigravity evidence. Rerun these tests when integrating A and B. Preserve measured tolerances and any failures.
 - Keep the model's separate power and share constraints; adding cross-coupled constraints generally destroys the block formula. Do not infer wireless QoS, robustness superiority or field performance from solver optimality alone.

@@ -25,7 +25,7 @@ optional/milp/                 B  solve_milp, optional tests
 tests/                         A  reference_case, test_A, test_integration
                                B  test_B     C  test_C     D  test_D
 results/{A,B,C,D}/             Each owner stores their data and plot scripts
-report/{A,B,C,D}.md            Each owner writes their methods and evidence
+../knowledge_base/reports/{A,B,C,D}.md            Each owner writes their methods and evidence
 ~~~
 
 A integrates using relative paths. Add optional folders only when enabled. Core execution must work without existing results or optional dependencies. With Git, each owner works on a separate branch and A merges. Otherwise exchange only the files you own and preserve their relative paths.
@@ -175,6 +175,6 @@ test_integration
 
 ## Handoff
 
-Provide MATLAB sources, a one-command test with actual results, plot data and plotting code, and a report section covering assumptions, equations, findings and limitations. Use relative paths and avoid base workspace dependencies or reseeding inside solvers. Write to `results/<role>/` and `report/<role>.md`. Record MATLAB and toolbox versions, disclose failing tests and separate mock data from measurements.
+Provide MATLAB sources, a one-command test with actual results, plot data and plotting code, and a report section covering assumptions, equations, findings and limitations. Use relative paths and avoid base workspace dependencies or reseeding inside solvers. Write to `results/<role>/` and `../knowledge_base/reports/<role>.md`. Record MATLAB and toolbox versions, disclose failing tests and separate mock data from measurements.
 
 Explain each mathematical step independently, keep optional modules removable and support claims with proof, saved experiments or appropriate references. Agree on any filename or tolerance changes as a team. Use `MATH404_Project_Design.md` for the formulation.

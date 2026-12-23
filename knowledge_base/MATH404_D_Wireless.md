@@ -5,7 +5,7 @@ Evaluate network outcomes independently of solver readiness. Start with the phys
 ## Deliverables
 
 - Day 1 — Send A a sample obs and `radio/make_trace.m` or a fixed-data prototype. On day 2 provide `radio/evaluate_radio.m` and the hand calculation.
-- Day 3 — Supply `tests/test_D.m` and a three-cell case. On day 5 submit plot data and scripts in `results/D/` and assumptions, equations, sources and results in `report/D.md`. A reviews.
+- Day 3 — Supply `tests/test_D.m` and a three-cell case. On day 5 submit plot data and scripts in `results/D/` and assumptions, equations, sources and results in `../knowledge_base/reports/D.md`. A reviews.
 - Preserve an existing working network model and document its assumptions. Use the simplified reference below for integration. Separate the fixture from experiments using different models.
 
 ## 1. Match network conditions across methods
@@ -120,6 +120,6 @@ test_integration
 
 ## Handoff
 
-Provide MATLAB sources, a one-command test with actual results, plot data and plotting code, and a report section covering assumptions, equations, findings and limitations. Use relative paths and avoid base workspace dependencies or reseeding inside solvers. Write to `results/<role>/` and `report/<role>.md`. Record MATLAB and toolbox versions, disclose failing tests and separate mock data from measurements.
+Provide MATLAB sources, a one-command test with actual results, plot data and plotting code, and a report section covering assumptions, equations, findings and limitations. Use relative paths and avoid base workspace dependencies or reseeding inside solvers. Write to `results/<role>/` and `../knowledge_base/reports/<role>.md`. Record MATLAB and toolbox versions, disclose failing tests and separate mock data from measurements.
 
 Explain each mathematical step independently, keep optional modules removable and support claims with proof, saved experiments or appropriate references. Agree on any filename or tolerance changes as a team. Use `MATH404_Project_Design.md` for the formulation.

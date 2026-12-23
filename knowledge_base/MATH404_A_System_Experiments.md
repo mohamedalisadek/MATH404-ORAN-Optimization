@@ -13,7 +13,7 @@ Make the experiment reproducible with one command. Build the simulation and logg
 | `core/run_case.m` and `core/run_batch.m` | Step execution and reproducible batches. |
 | `core/run_baseline.m` and `core/check_action.m` | Baselines and independent validation. |
 | `tests/test_A.m` and `tests/test_integration.m` | Unit and integration tests. |
-| `results/A/` and `report/A.md` | Comparison table, runtime plot, configuration, architecture and protocol. |
+| `results/A/` and `../knowledge_base/reports/A.md` | Comparison table, runtime plot, configuration, architecture and protocol. |
 
 ## Track 1 · Single-case runner
 
@@ -121,6 +121,6 @@ test_integration
 
 ## Handoff
 
-Provide MATLAB sources, a one-command test with actual results, plot data and plotting code, and a report section covering assumptions, equations, findings and limitations. Use relative paths and avoid base workspace dependencies or reseeding inside solvers. Write to `results/<role>/` and `report/<role>.md`. Record MATLAB and toolbox versions, disclose failing tests and separate mock data from measurements.
+Provide MATLAB sources, a one-command test with actual results, plot data and plotting code, and a report section covering assumptions, equations, findings and limitations. Use relative paths and avoid base workspace dependencies or reseeding inside solvers. Write to `results/<role>/` and `../knowledge_base/reports/<role>.md`. Record MATLAB and toolbox versions, disclose failing tests and separate mock data from measurements.
 
 Explain each mathematical step independently, keep optional modules removable and support claims with proof, saved experiments or appropriate references. Agree on any filename or tolerance changes as a team. Use `MATH404_Project_Design.md` for the formulation.

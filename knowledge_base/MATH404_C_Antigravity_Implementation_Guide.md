@@ -50,7 +50,7 @@ tests/
   run_C_verification.m    % Optional separate evidence/timing runner if useful
 results/C/
   ...                     % Actual comparison data, KKT residuals, test log, figure
-report/C.md               % Concise final implementation and measured-evidence handoff
+../knowledge_base/reports/C.md               % Concise final implementation and measured-evidence handoff
 ~~~
 
 Preserve existing `tests/verify_pure_qp_kkt.py` and `results/C/pure_qp_kkt_verification.json` if present; these are prior mathematical-verification evidence, not MATLAB outputs. Do not overwrite them with solver results. Preserve the companion mathematical MD.
@@ -269,7 +269,7 @@ addpath('qp','tests')
 test_C
 ~~~
 
-If you provide a separate evidence runner, document its exact command; a fresh MATLAB session must be able to reproduce the evidence. Include a small table/CSV or MAT with per-case actions or errors, objective differences, all residuals, timing, status, seed/test-case ID and version. Save a readable comparison figure (e.g. action differences and max KKT residuals across cases), with correct units and no fabricated results. Save actual test logs and a concise `report/C.md` covering:
+If you provide a separate evidence runner, document its exact command; a fresh MATLAB session must be able to reproduce the evidence. Include a small table/CSV or MAT with per-case actions or errors, objective differences, all residuals, timing, status, seed/test-case ID and version. Save a readable comparison figure (e.g. action differences and max KKT residuals across cases), with correct units and no fabricated results. Save actual test logs and a concise `../knowledge_base/reports/C.md` covering:
 - exact chosen scope PURE QP, model and source of analytical derivation;
 - public function signatures, required inputs/outputs, failure semantics and dependency requirements;
 - actual MATLAB version, numerical options and seed, counts, tolerances, measured maxima and all failures;

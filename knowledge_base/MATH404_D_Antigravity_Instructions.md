@@ -39,7 +39,7 @@ Implement, test and document D without requiring A, B or C to be available. Own 
 - `radio/d_reference_case.m` (D-specific fixture, NOT A's reference_case)
 - `tests/test_D.m`
 - `tests/run_D_demo.m`
-- `report/D.md`
+- `../knowledge_base/reports/D.md`
 - `results/D/` (actual output of tests/demo)
 
 Do not edit LP, QP, KKT, MILP, xApp policies, normalization, shared constraints, legacy setup/configuration or the main experiment runner. Do not implement features assigned to A. Use `addpath('radio','tests')` from the MATLAB project root. No Optimization Toolbox or third-party radio toolbox is required. Keep all random draws in the trace generator.
@@ -160,6 +160,6 @@ test_D
 run_D_demo
 ```
 
-Save results from actual runs under results/D, and write report/D.md with equations, units, assumptions, hand calculation, actual test output and limitations. State MATLAB version and pass/fail honestly; if MATLAB is unavailable, do not claim tests ran. Disclose any failures, deviations or artifacts still missing.
+Save results from actual runs under results/D, and write ../knowledge_base/reports/D.md with equations, units, assumptions, hand calculation, actual test output and limitations. State MATLAB version and pass/fail honestly; if MATLAB is unavailable, do not claim tests ran. Disclose any failures, deviations or artifacts still missing.
 
 Final handoff to A: share the two function signatures, required cfg.radio fields, observation and KPI structure, test command and output locations. A performs normalization/feasibility and cross-controller experiments. D does not alter A/B/C code. Stop when D's standalone tests and handoff are complete.
