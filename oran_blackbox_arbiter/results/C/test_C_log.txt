@@ -1,0 +1,8 @@
+=== Member C Pure-QP + Analytical KKT Verification (MATLAB 26.1.0.3312084 (R2026a) Update 4) ===
+[PASS] 1. All 7 deterministic corner/block cases & tied lifted certificate passed.
+[PASS] 2. Reference fixture (x=[.57;.35;.595;.335], J=.25135), uniform-mean, legacy rho/tol & zero-theta equality passed.
+[PASS] 3. 80/80 random multi-cell cases passed (seed 20261223): max|QP-KKT|=1.865e-09, max|dJ|=2.465e-11, maxKKT=1.114e-13, maxOrigKKT=1.114e-13.
+          Expanded original G*x<=c check (15 cases): max|xOrig-xKKT|=3.492e-10.
+          Runtime ms (KKT med=0.194 p95=0.268 max=1.188 | quadprog med=2.772 p95=12.427 max=51.461).
+[PASS] 4. All contract, malformed-input, and infeasibility tests passed.
+ALL MEMBER C TESTS PASSED (8 corner/fixture + 80 random cases).
