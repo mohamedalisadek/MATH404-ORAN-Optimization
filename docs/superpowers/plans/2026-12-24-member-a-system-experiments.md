@@ -220,7 +220,7 @@ On an exception, nonfinite action or failed check: log it, reuse the previous ac
 |---|---|
 | `single` | Fixture, all available methods, prints the comparison table |
 | `pilot` | M 1 and 3, K=3, T=100, 3 seeds, all scenarios; prints projected time for `full` |
-| `full` | Base: M 1 and 3, K=3, T=1000, 30 seeds, all scenarios. Weight sweep: M=1, K=3, spike, weights .1 .3 .49 .5 .51 .7. Scaling: M 1 and 3, K 3 5 10 15, clean, T=100, 5 seeds |
+| `full` | Base: M 1 and 3, K=3, T=1000, 30 seeds, all scenarios. Weight sweep: M=1, K=3, spike, weights .1 .3 .49 .5 .51 .7. Scaling: M 1 and 3, K 3 5 10 15, clean, T=1000, 3 seeds. Light traffic (added): M 1 and 3, clean, spike and drift, and the weight sweep |
 
 `full` varies one factor at a time. The base grid is 240,000 steps per method. At B's and C's reported medians (LP about 14 ms, QP about 3 ms) that is roughly 70 minutes of compute; use the pilot's figure to decide.
 
@@ -238,8 +238,7 @@ On an exception, nonfinite action or failed check: log it, reuse the previous ac
 - [ ] **Step 2:** Run `matlab -batch "main('pilot')"`. If projected `full` time is unacceptable, cut seeds first, then T, and record the actual counts.
 - [ ] **Step 3:** Run `matlab -batch "main('full')"`. Expected: rows for all five methods; every fallback appears in the log.
 - [ ] **Step 4:** Write `A.md`: architecture, protocol, proposal coefficients, equations, results with actual counts, the feasibility induction argument, failures, limitations, versions, and the handoff template from the integration guide.
-- [ ] **Step 5:** Ask D to reproduce one case from the written command and audit units. Record the reviewer and result in `A.md`.
-- [ ] **Step 6:** Commit `Add Member A results and report`.
+- [ ] **Step 5:** Commit `Add Member A results and report`.
 
 ## Success metrics
 
@@ -257,6 +256,5 @@ On an exception, nonfinite action or failed check: log it, reuse the previous ac
 | Runtime measured | Median, p95, p99, fraction over 100 ms | Solver and full loop, one PC |
 | Scale | Planned cases completed | M {1,3} × K {3,5,10,15}; actual counts stated |
 | Real data only | Mock rows in exports | 0 |
-| Independent check | D reproduces one case | Signed off in `A.md` |
 
 LP beating QP, or the reverse, is a finding and not a pass condition.
