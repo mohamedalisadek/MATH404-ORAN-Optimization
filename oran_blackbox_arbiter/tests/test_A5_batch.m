@@ -9,6 +9,7 @@ testPaired();
 testHiddenClean();
 testFiles();
 testDemand();
+testLoad();
 testWeights();
 testZeroDemand();
 testRepeatable();
@@ -113,7 +114,8 @@ end
 assert(numel(unique(out.rows.run_id))==numel(spec.seeds)*2*3)
 assert(all(ismember(out.rows.run_id,string({saved.cases.run_id}))))
 assert(isequal(out.summary.Properties.VariableNames, ...
-    [{'M','K','T','faultyWeight','seed','scenario','method','status'},metricNames()]))
+    [{'run_id','M','K','T','faultyWeight','seed','scenario','load','method','status'}, ...
+    metricNames()]))
 r = out.summary;
 assert(all(r.M==1 & r.K==3 & r.T==spec.T & r.faultyWeight==.35 & r.status=="ok"))
 end
@@ -194,6 +196,33 @@ for method = spec.methods
 end
 end
 
+function testLoad()
+spec = baseSpec();
+spec.seeds = 1;
+[base,saved,folder] = runSaved(spec);
+remove = onCleanup(@() rmdir(folder,'s'));
+assert(all(base.summary.load=="congestion"))     % the default
+spec.load = 'light';
+[light,savedLight,lightFolder] = runSaved(spec);
+removeLight = onCleanup(@() rmdir(lightFolder,'s'));
+assert(all(light.summary.load=="light"))
+a = savedLight.traces.trace;
+b = saved.traces.trace;
+assert(isequal([a.gain],[b.gain]))
+assert(max(abs([a.demand_bps]./[b.demand_bps]-.25/3),[],'all')<1e-12)
+assert(isempty(intersect(light.rows.run_id,base.rows.run_id)))
+assert(isequal(light.summary.run_id,unique(light.rows.run_id,'stable')))
+assert(isequal(light.rows.Properties.VariableNames,base.rows.Properties.VariableNames))
+% The demand scenario is the step trace whatever the load.
+spec.scenarios = {'demand'};
+out = run_batch(spec);
+assert(all(out.summary.load=="step"))
+for bad = {'heavy',3}
+    spec.load = bad{1};
+    assertError(@() run_batch(spec),'core:UnknownLoad')
+end
+end
+
 function testWeights()
 spec = baseSpec();
 spec.seeds = 1;
@@ -263,11 +292,22 @@ failures = readtable(fullfile(folder,'failures.csv'),'TextType','string','Delimi
 % The unreported clean run failed too, and no failure is left out.
 assert(height(failures)==2 && all(contains(failures.message,'linprog not found')))
 assert(isequal(sort(failures.run_id), ...
-    ["M1_K3_T6_wdef_clean_lp_s1";"M1_K3_T6_wdef_spike_lp_s1"]))
+    ["M1_K3_T6_wdef_congestion_clean_lp_s1"; ...
+    "M1_K3_T6_wdef_congestion_spike_lp_s1"]))
 s = out.summary;
 assert(isequal(s.method,["lp";"kkt"]) && isequal(s.status,["unavailable";"ok"]))
 assert(all(isnan(s{1,metricNames()})) && isfinite(s.meanDeviation(2)))
 assert(all(out.rows.method=="kkt") && height(out.rows)==spec.T)
+end
+
+function assertError(fn,id)
+try
+    fn();
+catch err
+    assert(strcmp(err.identifier,id),'Expected %s, got %s: %s',id,err.identifier,err.message)
+    return
+end
+error('test_A5_batch:NoError','Expected error %s, none raised.',id)
 end
 
 function names = metricNames()

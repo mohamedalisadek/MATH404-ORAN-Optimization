@@ -4,19 +4,25 @@ function out = run_batch(spec)
 %   run_case method names), scenarios (cellstr of 'clean', 'spike', 'drift',
 %   'demand') and outDir. Optional: faultyWeight (weight of xApp 2, the
 %   faulted one, the others splitting the rest equally; [] keeps the default
-%   weights), radio (fields merged into cfg.radio) and mock (marks every
+%   weights), load (traffic of clean, spike and drift: 'congestion', the
+%   default, or 'light'; demand always uses the 'step' trace), radio (fields merged into cfg.radio) and mock (marks every
 %   result as mock, which can never be exported: core:MockExport).
 %
 %   spike and drift are paired with the clean run of the same seed and
 %   method, which is run even when 'clean' is not requested; it is then left
 %   out of out.rows and out.summary. out.rows holds the step rows of all
-%   requested cases, out.summary one row per seed, scenario and method, and
-%   out.files the files written to outDir (none when outDir is empty):
+%   requested cases, out.summary one row per seed, scenario and method (its
+%   load is 'step' for demand rows; run_id, which includes it, matches the
+%   rows), and out.files the files written to outDir (none when outDir is empty):
 %   runs.csv, summary.csv, failures.csv, faults.csv and runs.mat.
-%   Errors core:UnknownScenario and core:MockExport.
+%   Errors core:UnknownScenario, core:UnknownLoad and core:MockExport.
 
     deadline_ms = 100;      % the control interval
     spec = withDefaults(spec);
+    if ~(ischar(spec.load) || (isstring(spec.load) && isscalar(spec.load))) ...
+            || ~any(strcmp(spec.load,{'congestion','light'}))
+        error('core:UnknownLoad','load must be ''congestion'' or ''light''.');
+    end
     [cfg,w,u0] = default_config(spec.M,spec.K,spec.T);
     for name = fieldnames(spec.radio).'
         cfg.radio.(name{1}) = spec.radio.(name{1});
@@ -56,7 +62,7 @@ function out = run_batch(spec)
         clean = cell(numel(methodList),1);
         for s = 1:numel(scenarios)
             scenario = scenarios{s};
-            [setting,fault] = scenarioSetup(scenario,cfg.T);
+            [setting,fault] = scenarioSetup(scenario,cfg.T,char(spec.load));
             c = withScenario(cfg,setting);
             if ~isfield(traceOf,setting)
                 traceOf.(setting) = make_trace(c,seed);
@@ -66,8 +72,8 @@ function out = run_batch(spec)
             for m = 1:numel(methodList)
                 i = i + 1;
                 method = methodList{m};
-                run_id = sprintf('M%d_K%d_T%d_w%s_%s_%s_s%d', ...
-                    cfg.M,cfg.K,cfg.T,weightLabel,scenario,method,seed);
+                run_id = sprintf('M%d_K%d_T%d_w%s_%s_%s_%s_s%d', ...
+                    cfg.M,cfg.K,cfg.T,weightLabel,setting,scenario,method,seed);
                 opts = struct('seed',seed,'scenario',scenario,'run_id',run_id, ...
                     'mock',spec.mock);
                 res = run_case(c,method,traceOf.(setting),w,u0,fault,opts);
@@ -94,7 +100,8 @@ function out = run_batch(spec)
                     otherwise
                         metrics = summarize_runs(res,[],deadline_ms,[]);
                 end
-                summary{i} = summaryRow(cfg,w,seed,scenario,method,res.status,metrics);
+                summary{i} = summaryRow(cfg,w,run_id,seed,scenario,setting,method, ...
+                    res.status,metrics);
                 rows{i} = res.rows;
                 faults{i} = faultRecords(res,fault,run_id);
             end
@@ -125,7 +132,8 @@ function out = run_batch(spec)
 end
 
 function spec = withDefaults(spec)
-    defaults = struct('faultyWeight',[],'radio',struct(),'mock',false);
+    defaults = struct('faultyWeight',[],'load','congestion','radio',struct(), ...
+        'mock',false);
     for name = fieldnames(defaults).'
         if ~isfield(spec,name{1})
             spec.(name{1}) = defaults.(name{1});
@@ -137,9 +145,9 @@ function cfg = withScenario(cfg,setting)
     cfg.radio.scenario = setting;
 end
 
-function [setting,fault] = scenarioSetup(scenario,T)
+function [setting,fault] = scenarioSetup(scenario,T,load)
 % D's trace setting and the fault of one scenario.
-    setting = 'congestion';
+    setting = load;
     fault = struct('kind','none');
     start = max(1,floor(T/2));
     switch scenario
@@ -160,13 +168,14 @@ function t = stepIndexOf(cfg)
     end
 end
 
-function row = summaryRow(cfg,w,seed,scenario,method,status,metrics)
+function row = summaryRow(cfg,w,run_id,seed,scenario,setting,method,status,metrics)
     weight = NaN;       % xApp 2 does not exist when K = 1
     if cfg.K > 1
         weight = w(2);
     end
-    row = struct('M',cfg.M,'K',cfg.K,'T',cfg.T,'faultyWeight',weight,'seed',seed, ...
-        'scenario',string(scenario),'method',string(method),'status',string(status));
+    row = struct('run_id',string(run_id),'M',cfg.M,'K',cfg.K,'T',cfg.T, ...
+        'faultyWeight',weight,'seed',seed,'scenario',string(scenario), ...
+        'load',string(setting),'method',string(method),'status',string(status));
     for name = fieldnames(metrics).'
         row.(name{1}) = metrics.(name{1});
     end
