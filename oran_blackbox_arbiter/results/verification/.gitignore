@@ -1,0 +1,7 @@
+scaling/**/runs.csv
+scaling/**/runs.mat
+scaling/**/faults.csv
+weights/**/runs.csv
+weights/**/runs.mat
+weights/**/faults.csv
+pilot/

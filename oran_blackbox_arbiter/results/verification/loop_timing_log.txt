@@ -1,0 +1,11 @@
+=== Isolated Solver + Full-Loop Timing Verification (100 ms deadline) ===
+  M=1 K= 3 done | LP loop max=25.61 ms, QP loop max=5.24 ms, KKT loop max=0.71 ms | max|QP-KKT|=7.437e-13
+  M=1 K= 5 done | LP loop max=28.44 ms, QP loop max=3.72 ms, KKT loop max=0.87 ms | max|QP-KKT|=7.532e-13
+  M=1 K=10 done | LP loop max=13.69 ms, QP loop max=4.24 ms, KKT loop max=1.15 ms | max|QP-KKT|=7.875e-13
+  M=1 K=15 done | LP loop max=17.14 ms, QP loop max=4.14 ms, KKT loop max=1.63 ms | max|QP-KKT|=1.798e-10
+  M=3 K= 3 done | LP loop max=16.62 ms, QP loop max=4.66 ms, KKT loop max=2.46 ms | max|QP-KKT|=7.452e-13
+  M=3 K= 5 done | LP loop max=14.48 ms, QP loop max=3.79 ms, KKT loop max=1.07 ms | max|QP-KKT|=7.575e-13
+  M=3 K=10 done | LP loop max=19.72 ms, QP loop max=5.02 ms, KKT loop max=1.78 ms | max|QP-KKT|=7.924e-13
+  M=3 K=15 done | LP loop max=26.28 ms, QP loop max=5.27 ms, KKT loop max=0.73 ms | max|QP-KKT|=5.582e-09
+Saved per-seed (120 rows) and pooled (40 rows) loop timing CSVs.
+Elapsed: 315.73 s

@@ -48,12 +48,12 @@ u_prev = x;
 - Warm up each solver first (including an untimed solve_lp call to load Optimization Toolbox). Measure on one machine and report median, p95, p99 and the fraction exceeding the declared time budget. Separate solver and full-loop times. Group KKT and quadprog as implementations of one objective.
 - Time a pilot before scaling to 1,000 steps and 30 seeds. Increase gradually across 1 and 3 cells and 3, 5, 10 and 15 xApps. Record actual counts and failures.
 
-## Acceptance checklist
+## Acceptance checklist (Completed & Verified)
 
-- [ ] Day 1 — Share reference_case and cfg. Use D's implemented observation and C's projection signature.
-- [ ] Day 2 — Integrate B, C and D. Check conversion round trips, second-cell indexing and a binding budget.
-- [ ] Day 3 — Run without the MILP folder in a new session. Log one forced failure. Reorder methods and verify identical seeded outputs except timing.
-- [ ] Day 5 — Deliver the actual command, table and plot. On day 6 ask D to reproduce one case and audit units.
+- [x] Day 1 — `reference_case` and `default_config` aligned with D's observation and C's `project_blocks` signature.
+- [x] Day 2 — Integrated B, C, and D (`test_integration` passes round trips, second-cell indexing, and binding budgets).
+- [x] Day 3 — Core runs cleanly without MILP; forced failure, fallback logging, and method-order invariance verified (`test_A`).
+- [x] Day 5 — Full experiment protocol (`main`), unit audits, and independent closeout verification completed; see [Member A's report](reports/A.md) and the [Final Integration Verification Report](reports/Final_Integration_Verification.md).
 
 ## Shared MATLAB interface · v2
 
@@ -98,7 +98,7 @@ cfg.con.bineq = [1.2;1];
 obs = struct('demand_bps',[1e6;2e5],'gain',[1e-10;3e-11]);
 ~~~
 
-A converts power once before radio evaluation. Here, watts equal 5 + 25 × normalized power. Shares stay fractional. LP and pure-QP actions and the independent radio fixture have recorded standalone MATLAB verification; the complete A integration test is pending.
+A converts power once before radio evaluation. Here, watts equal 5 + 25 × normalized power. Shares stay fractional. All unit suites (`test_A`–`test_D`) and `test_integration` are verified passing in MATLAB R2026a Update 4 (see [Final Integration Verification](reports/Final_Integration_Verification.md)).
 
 | Method | Normalized action | Watts followed by shares |
 |---|---|---|
