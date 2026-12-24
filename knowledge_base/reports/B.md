@@ -115,6 +115,45 @@ Below one half the LP ignores the fault while the QP moves in proportion to its 
 
 No timed call exceeded the 100 ms control interval. This is solver time only, on one laptop.
 
+### Reading the integrated results
+
+[Member A's experiments](A.md) raise two questions about the LP. Both follow from the weighted median. The numbers below use A's xApp rules at the base demand of 1 and 0.5 Mbit/s without random variation, scaled by 0.25 (light) or 3 (congestion).
+
+**Why does the LP move when the faulty weight is below one half?** The zero-shift result needs healthy xApps that agree, and here they do not. One spike of the energy xApp (weight 0.35) in light traffic:
+
+| Coordinate | Throughput (healthy) | Fairness (healthy) | Energy, before and after | LP before | LP after |
+|---|---:|---:|---:|---:|---:|
+| Power 1 | 0.600 | 0.362 | 0.140, 1 | 0.362 | 0.600 |
+| Power 2 | 0.556 | 0.362 | 0.122, 1 | 0.362 | 0.556 |
+| Share 1 | 0.520 | 0.373 | 0.240, 1 | 0.373 | 0.520 |
+| Share 2 | 0.467 | 0.373 | 0.222, 1 | 0.373 | 0.467 |
+
+The low energy request makes fairness the median. The spike makes throughput the median. The LP moves from one healthy request to the other, not to the faulty request. The shift is 0.168 per coordinate, equal to the mean peak that A measured.
+
+This holds in general. Take a coordinate where neither a bound nor a budget is active. At a value above every healthy request, moving down lowers the cost at a rate of at least $(1-\alpha)-\alpha=1-2\alpha>0$, and the same argument applies below every healthy request. So for $\alpha<\tfrac12$ the LP value lies between the smallest and the largest healthy request.
+
+**Why does the LP leave about 10% of the bandwidth unassigned under congestion?** For both shares the order is energy (0.35), fairness (0.25), throughput (0.40), so fairness is the weighted median. It requests $(0.7+0.3\bar L)/2$ per slice. With $L=(0.75,0.60)$ and $\bar L=0.675$ this is 0.451, or 0.9025 for the cell. A measured 0.90. The request fits the budget, and the objective gives no reward for assigning the rest. The QP averages in the larger throughput request, exceeds the budget and is projected back to exactly 1.
+
+This explains the unassigned bandwidth. It does not show how much of the lower LP throughput comes from it.
+
+To reproduce both (`scale` is 0.25 or 3):
+
+```matlab
+addpath('core','lp','qp','radio')
+scale = 0.25;
+[cfg,w,v] = default_config(1,3,1);
+obs.demand_bps = scale*[1e6; 5e5];
+U = propose_actions(obs,v,cfg);
+for t = 1:3                                   % settle under the slew limits
+    cfg.con = build_constraints(v,cfg);
+    v = solve_lp(U,w,v,cfg).action;
+end
+spike = U;  spike(:,2) = 1;
+cfg.con = build_constraints(v,cfg);
+after = solve_lp(spike,w,v,cfg).action;
+disp([U v after]), disp([sum(v(3:4)), sum(abs(after-v))/4])
+```
+
 ## 6. Limitations
 
 - The bound covers one LP decision. In a closed loop, clean and faulty runs build different histories and therefore different limits.
