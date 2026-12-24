@@ -1,6 +1,8 @@
 # MATH 404 | Integration and team handoff
 
-**First two days** — Run one case from proposals to network metrics. B, C and D have recorded standalone tests; A now integrates their actual implementations using the reference case below. This guide resolves interface discrepancies. Wrap existing implementations where necessary.
+**Status (December 24, 2026):** Integration and independent verification are **complete** on pure weighted LP vs. pure QP (hard slew limits retained; optional MILP disabled). See [Member A's report](reports/A.md) and the [Final Integration Verification Report](reports/Final_Integration_Verification.md) for all verified commands, precision resolution (`solve_qp`), and timings.
+
+**First two days** — Run one case from proposals to network metrics. All four modules (`core/`, `lp/`, `qp/`, `radio/`) are integrated under the shared fixture and tested end-to-end. This guide documents the frozen v2 interface.
 
 **Active scope:** LP (weighted absolute disagreement) and pure QP (weighted squared disagreement), with KKT as an independent implementation of the same QP. No movement/smoothing penalty, no smoothing sweep; hard slew limits remain. Optional MILP is not implemented and stays disabled.
 
@@ -34,7 +36,7 @@ A integrates using relative paths. Add optional folders only when enabled. Core 
 
 ## First integration test · A
 
-Save this proposed test as `tests/test_integration.m` after implementing the functions and shared fixture. Run from the project root. The assertions describe expected behavior.
+Save this test as `tests/test_integration.m` and run from the `oran_blackbox_arbiter/` root (verified passing in MATLAB R2026a Update 4; see [Final Integration Verification](reports/Final_Integration_Verification.md)).
 
 ~~~matlab
 addpath('core','lp','qp','radio','tests')

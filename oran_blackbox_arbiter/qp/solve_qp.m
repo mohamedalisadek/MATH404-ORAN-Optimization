@@ -33,17 +33,17 @@ function sol = solve_qp(U_prop, w, u_prev, cfg)
     end
 
     b = U_prop * w;
-    H = 2.0 * speye(d);
+    H = 2.0 * eye(d);
     f = -2.0 * b;
 
     optsArgs = {'Display', 'off'};
     usedOpts = struct('Display', 'off');
     try
         opts = optimoptions('quadprog', 'Display', 'off', ...
-            'OptimalityTolerance', 1e-12, 'ConstraintTolerance', 1e-12, 'StepTolerance', 1e-12);
-        usedOpts.OptimalityTolerance = 1e-12;
+            'OptimalityTolerance', 1e-14, 'ConstraintTolerance', 1e-12, 'StepTolerance', 1e-14);
+        usedOpts.OptimalityTolerance = 1e-14;
         usedOpts.ConstraintTolerance = 1e-12;
-        usedOpts.StepTolerance       = 1e-12;
+        usedOpts.StepTolerance       = 1e-14;
     catch
         try
             opts = optimoptions('quadprog', optsArgs{:});
