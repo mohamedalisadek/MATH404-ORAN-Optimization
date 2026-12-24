@@ -110,6 +110,14 @@ spec.outDir = fullfile(folder,'light','M1K3');
 light = writeBatch(spec);
 assert(all(light.load == "light"))
 
+% A response that differs needs its panel although light has no demand runs.
+changed = base;
+demand = find(changed.scenario == "demand");
+changed.responseSteps(demand(1)) = 7;
+writetable(changed,fullfile(folder,'base','M1K3','summary.csv'));
+out = plot_A(folder);
+assertPngs(folder,out,{'comparison_M1K3.png','runtime.png'});
+
 % A fallback, a stopped case and an unavailable method must all be named.
 lp = base.method == "lp";
 base.status(lp) = "unavailable";
@@ -120,6 +128,9 @@ for scenario = ["clean","spike"]   % one such case in each scenario
     base.fallbackCount(find(in & base.method == "qp",1)) = 3;
     base.status(find(in & base.method == "kkt",1)) = "stopped";
 end
+% A seed that never settles also needs the response panel.
+never = find(base.scenario == "demand" & base.method == "average",1);
+base.responseSteps(never) = NaN;
 writetable(base,fullfile(folder,'base','M1K3','summary.csv'));
 for load = ["light","congestion"]
     for weight = [.3 .7]
@@ -135,14 +146,21 @@ writeCopy(t,folder,'scaling','M1K3');
 out = plot_A(folder);
 assertPngs(folder,out,{'comparison_M1K3.png','runtime.png','weights.png'});
 assert(strcmp(out.timingSource,'scaling'))
+assert(contains(string(out.notes{2}), ...
+    "average: responseSteps missing in 1 case (left out; demand)"),out.notes{2})
 % runtime reads scaling (clean), comparison all base rows, weights four spike copies.
-fallbackText = ["3 fallback steps in 1 cases","6 fallback steps in 2 cases", ...
-    "12 fallback steps in 4 cases"];
+fallbackText = [ ...
+    "3 fallback steps in 1 case (kept in the means; congestion clean)", ...
+    "6 fallback steps in 2 cases (kept in the means; congestion clean 1, congestion spike 1)", ...
+    "12 fallback steps in 4 cases (kept in the means; light spike 2, congestion spike 2)"];
+stoppedText = ["1 case stopped (left out; congestion clean)", ...
+    "2 cases stopped (left out; congestion clean 1, congestion spike 1)", ...
+    "4 cases stopped (left out; light spike 2, congestion spike 2)"];
 for i = 1:numel(out.files)
     note = string(out.notes{i});
     assert(contains(note,"lp:") && contains(note,"unavailable"),note)
-    assert(contains(note,"qp:") && contains(note,fallbackText(i)),note)
-    assert(contains(note,"kkt:") && contains(note,"stopped"),note)
+    assert(contains(note,"qp: " + fallbackText(i)),note)
+    assert(contains(note,"kkt: " + stoppedText(i)),note)
     assert(~contains(note,"No failures"),note)
     assert(all(out.used{i}.status == "ok"),'only ok cases enter the means')
     assert(height(out.used{i}) > 0)

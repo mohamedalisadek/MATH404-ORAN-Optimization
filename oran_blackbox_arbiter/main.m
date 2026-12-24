@@ -156,6 +156,12 @@ function out = runJob(job,folder)
         'faultyWeight',job.weight,'outDir',fullfile(folder,job.folder));
     out = run_batch(spec);
     printFailures(out);
+    % failures.csv also logs the paired clean runs that out leaves out.
+    logged = height(readtable(out.files{endsWith(out.files,'failures.csv')}, ...
+        'Delimiter',',','TextType','string'));
+    if logged > 0
+        fprintf('  %d messages in failures.csv (paired clean runs included)\n',logged);
+    end
 end
 
 function printFailures(out)

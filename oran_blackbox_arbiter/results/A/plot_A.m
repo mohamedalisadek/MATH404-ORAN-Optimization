@@ -160,6 +160,9 @@ function [file,note,used] = runtimeFigure(t,source,folder)
         subheading(end+1) = ...
             "Indicative only: not from the scaling runs, which give the timings to publish.";
     end
+    if ~strcmp(source,'scaling') && any(used.load == "light") && any(used.load ~= "light")
+        subheading(end+1) = "Points pool both loads (light and congestion, with its demand runs).";
+    end
     [fig,layout] = newFigure(3,numel(Ms),max(900,560*numel(Ms)),1000, ...
         "Solver time per control step by problem size",[subheading; wrapText(note)]);
     metrics = {'medianMs','Median';'p95Ms','95th percentile';'p99Ms','99th percentile'};
@@ -253,6 +256,13 @@ function [file,note,used] = comparisonFigure(t,folder)
         for load = loads
             ax = newAxes(layout);
             present = scenarios(ismember(scenarios,t.scenario(column == load)));
+            title(ax,sprintf('%s, %s load',heading,load),'Color','#191919');
+            if isempty(present)     % e.g. no demand runs at light load
+                axis(ax,'off');
+                text(ax,.5,.5,"no " + strjoin(scenarios,' or ') + " scenario at this load", ...
+                    'Units','normalized','HorizontalAlignment','center','Color','#555555');
+                continue
+            end
             handles = gobjects(0);
             drawn = [];
             for s = styles
@@ -269,18 +279,13 @@ function [file,note,used] = comparisonFigure(t,folder)
                 drawn = [drawn, factor*low, factor*high]; %#ok<AGROW>
             end
             set(ax,'XTick',1:numel(present),'XTickLabel',cellstr(present), ...
-                'XLim',[.5 max(1,numel(present))+.5]);
-            title(ax,sprintf('%s, %s load',heading,load),'Color','#191919');
+                'XLim',[.5 numel(present)+.5]);
             if p == size(panels,1)
                 xlabel(ax,'scenario');
             end
             remark = strings(0,1);
             if endsWith(metric,'Deviation') && any(t.method == "priority")
                 remark = "priority ignores the faulty xApp at default weights; see the weight figure";
-            end
-            if isempty(present)
-                text(ax,.5,.5,'no runs of this scenario','Units','normalized', ...
-                    'HorizontalAlignment','center','Color','#555555');
             end
             axesOfRow(end+1) = ax; %#ok<AGROW>
             values{end+1} = drawn; %#ok<AGROW>
@@ -353,13 +358,15 @@ function note = failureNote(t,checks)
         ok = rows.status == "ok";
         said = strings(0,1);
         for status = unique(rows.status(~ok)).'
-            said(end+1) = sprintf('%d cases %s (left out)', ...
-                sum(rows.status == status),status); %#ok<AGROW>
+            hit = rows.status == status;
+            said(end+1) = sprintf('%s %s (left out; %s)', ...
+                counted(sum(hit),"case"),status,placesText(rows(hit,:))); %#ok<AGROW>
         end
         fallback = ok & rows.fallbackCount > 0;
         if any(fallback)
-            said(end+1) = sprintf('%d fallback steps in %d cases (kept in the means)', ...
-                sum(rows.fallbackCount(fallback)),sum(fallback)); %#ok<AGROW>
+            said(end+1) = sprintf('%s in %s (kept in the means; %s)', ...
+                counted(sum(rows.fallbackCount(fallback)),"fallback step"), ...
+                counted(sum(fallback),"case"),placesText(rows(fallback,:))); %#ok<AGROW>
         end
         for c = 1:size(checks,1)
             [metric,scenarios] = checks{c,:};
@@ -367,10 +374,10 @@ function note = failureNote(t,checks)
             if ~isempty(scenarios)
                 wanted = ok & ismember(rows.scenario,scenarios);
             end
-            lost = sum(isnan(rows.(metric)(wanted)));
-            if lost > 0
-                said(end+1) = sprintf('%s missing in %d cases (left out)', ...
-                    metric,lost); %#ok<AGROW>
+            lost = wanted & isnan(rows.(metric));
+            if any(lost)
+                said(end+1) = sprintf('%s missing in %s (left out; %s)', ...
+                    metric,counted(sum(lost),"case"),placesText(rows(lost,:))); %#ok<AGROW>
             end
         end
         if ~isempty(said)
@@ -382,6 +389,26 @@ function note = failureNote(t,checks)
     else
         note = "Failures and gaps (a case is one seed and scenario). " + strjoin(parts,'; ') + ".";
     end
+end
+
+function text = counted(n,word)
+    text = sprintf("%d %s",n,word);
+    if n ~= 1
+        text = text + "s";
+    end
+end
+
+function text = placesText(rows)
+% The load and scenario of the cases, with a count each when there are several.
+    place = rows.load + " " + rows.scenario;
+    place(rows.scenario == "demand") = "demand";     % its load is its own
+    order = ["light "+["clean","spike","drift"], ...
+        "congestion "+["clean","spike","drift"], "demand"];
+    order = order(ismember(order,place));
+    if numel(order) > 1
+        order = arrayfun(@(p) p + " " + sum(place == p),order);
+    end
+    text = strjoin(order,', ');
 end
 
 function lines = wrapText(note)
