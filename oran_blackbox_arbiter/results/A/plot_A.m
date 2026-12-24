@@ -2,19 +2,26 @@ function out = plot_A(folder)
 % PLOT_A  Redraw Member A's figures from the saved summary.csv files.
 %   out = plot_A(folder) reads every summary.csv below folder that run_batch
 %   wrote and saves PNGs in folder:
-%     runtime.png     median, p95 and p99 solver time by problem size, from
-%                     the 'scaling' folders when there are any, otherwise
-%                     from whatever sizes exist (marked as indicative);
-%     comparison.png  the methods against each other, from the other folders
-%                     than 'scaling' and 'weights';
-%     weights.png     deviation against faulty weight, from 'weights'.
+%     runtime.png          median, p95 and p99 solver time by problem size,
+%                          from the 'scaling' folders when there are any,
+%                          otherwise from whatever sizes exist (marked as
+%                          indicative);
+%     comparison_M*K*.png  the methods against each other, one per problem
+%                          size, light and congestion side by side (demand
+%                          with congestion), from the other folders than
+%                          'scaling' and 'weights';
+%     weights.png          deviation against faulty weight, from 'weights'.
 %   A figure without data is not drawn. Points are means over seeds (of the
 %   per-seed mean over scenarios), whiskers the smallest and largest seed.
-%   out.files lists the PNGs, out.timingSource is 'scaling' or 'other'.
+%   Cases whose status is not 'ok' are left out of the means; every figure
+%   names them, the fallbacks and the missing values, or says there are none.
+%   out.files lists the PNGs, out.notes and out.used hold, in the same order,
+%   that note and the summary rows that entered the means of each figure.
+%   out.timingSource is 'scaling' or 'other'.
 %   Error plot_A:NoData when there is no batch summary.csv.
 
     [data,group] = readSummaries(folder);
-    files = cell(0,1);
+    figures = cell(0,3);    % file, note, rows used
 
     timingSource = 'scaling';
     timing = data(group == "scaling",:);
@@ -25,17 +32,20 @@ function out = plot_A(folder)
             timing = data;
         end
     end
-    files{end+1,1} = runtimeFigure(timing,timingSource,folder);
+    [figures{end+1,1:3}] = runtimeFigure(timing,timingSource,folder);
 
     base = data(group == "base",:);
-    if ~isempty(base)
-        files{end+1,1} = comparisonFigure(base,folder);
+    sizes = unique(base(:,{'M','K'}),'rows');
+    for i = 1:height(sizes)
+        t = base(base.M == sizes.M(i) & base.K == sizes.K(i),:);
+        [figures{end+1,1:3}] = comparisonFigure(t,folder);
     end
     weights = data(group == "weights" & data.scenario == "spike",:);
     if ~isempty(weights)
-        files{end+1,1} = weightsFigure(weights,folder);
+        [figures{end+1,1:3}] = weightsFigure(weights,folder);
     end
-    out = struct('files',{files},'timingSource',timingSource);
+    out = struct('files',{figures(:,1)},'notes',{figures(:,2)}, ...
+        'used',{figures(:,3)},'timingSource',timingSource);
 end
 
 function [data,group] = readSummaries(folder)
@@ -44,7 +54,7 @@ function [data,group] = readSummaries(folder)
     found = dir(fullfile(folder,'**','summary.csv'));
     needed = {'M','K','faultyWeight','seed','scenario','method','meanDeviation', ...
         'peakDeviation','TV','medianMs','p95Ms','p99Ms','bitsPerJ', ...
-        'responseSteps','servedMean_bps'};
+        'responseSteps','servedMean_bps','load','status','fallbackCount'};
     tables = cell(numel(found),1);
     groups = cell(numel(found),1);
     for i = 1:numel(found)
@@ -135,161 +145,300 @@ function file = saveFigure(fig,folder,name)
     close(fig);
 end
 
-function file = runtimeFigure(t,source,folder)
+function [file,note,used] = runtimeFigure(t,source,folder)
     styles = methodStyles();
+    used = t(t.status == "ok",:);
+    note = failureNote(t,{'medianMs',[];'p95Ms',[];'p99Ms',[]});
     Ms = unique(t.M).';
-    subheading = {'Points: mean over seeds; whiskers: smallest to largest seed. Logarithmic scale.'};
+    subheading = [ ...
+        "Points: mean over seeds of each seed's median, 95th or 99th percentile step time" + ...
+        " (averaged over its scenarios)."
+        "Whiskers: smallest to largest seed. Logarithmic scale."];
     if strcmp(source,'scaling')
-        subheading{2} = 'Source: scaling runs (clean scenario).';
+        subheading(end+1) = "Source: scaling runs (clean scenario).";
     else
-        subheading{2} = 'Indicative only: not from the scaling runs, which give the timings to publish.';
+        subheading(end+1) = ...
+            "Indicative only: not from the scaling runs, which give the timings to publish.";
     end
-    [fig,layout] = newFigure(3,numel(Ms),max(850,520*numel(Ms)),950, ...
-        'Solver time per control step by problem size',subheading);
+    [fig,layout] = newFigure(3,numel(Ms),max(900,560*numel(Ms)),1000, ...
+        "Solver time per control step by problem size",[subheading; wrapText(note)]);
     metrics = {'medianMs','Median';'p95Ms','95th percentile';'p99Ms','99th percentile'};
     for r = 1:size(metrics,1)
         for M = Ms
             ax = newAxes(layout);
             Ks = unique(t.K(t.M == M)).';
             handles = gobjects(0);
+            drawn = 100;    % the deadline line is always in view
             for s = styles
                 [mid,low,high] = deal(nan(size(Ks)));
                 for i = 1:numel(Ks)
-                    rows = t(t.M == M & t.K == Ks(i) & t.method == s.key,:);
+                    rows = used(used.M == M & used.K == Ks(i) & used.method == s.key,:);
                     if ~isempty(rows)
                         [mid(i),low(i),high(i)] = overSeeds(rows,metrics{r,1});
                     end
                 end
                 handles(end+1) = drawSeries(ax,(1:numel(Ks)) + .06*s.offset, ...
                     mid,low,high,s,s.line); %#ok<AGROW>
+                drawn = [drawn, low, high]; %#ok<AGROW>
             end
             set(ax,'YScale','log','XTick',1:numel(Ks),'XTickLabel', ...
                 compose('K = %d',Ks),'XLim',[.6 numel(Ks)+.4]);
-            top = max([t.(metrics{r,1})(t.M == M); 100]);
-            bottom = min(t.(metrics{r,1})(t.M == M & t.(metrics{r,1}) > 0));
-            ylim(ax,[min([bottom/2; 50]) top*3]);
+            drawn = drawn(drawn > 0);
+            ylim(ax,[min([drawn/2 50]) max(drawn)*3]);
             yline(ax,100,'--','100 ms deadline','Color','#555555','LineWidth',1.5, ...
                 'LabelHorizontalAlignment','left','HandleVisibility','off');
-            title(ax,sprintf('%s, M = %d cell(s)',metrics{r,2},M),'Color','#191919');
+            title(ax,sprintf('%s, %s',metrics{r,2},cellsText(M)),'Color','#191919');
             ylabel(ax,'solver time (ms)');
+            if r == size(metrics,1)
+                xlabel(ax,'number of xApps K');
+            end
         end
     end
-    xlabel(layout,'Number of xApps K','Color','#191919');
     addLegend(handles);
     file = saveFigure(fig,folder,'runtime.png');
 end
 
-function file = comparisonFigure(t,folder)
+function [file,note,used] = comparisonFigure(t,folder)
+% One problem size; one column per load, demand with congestion.
     styles = methodStyles();
-    Ms = unique(t.M).';
+    used = t(t.status == "ok",:);
+    column = t.load;
+    column(t.load == "step") = "congestion";
+    loads = ["light","congestion"];
+    loads = loads(ismember(loads,column));
+    usedColumn = used.load;
+    usedColumn(used.load == "step") = "congestion";
+
     faults = ["spike","drift"];
     everything = ["clean","spike","drift","demand"];
     % column, heading, y label, factor to the shown unit, scenarios
     panels = { ...
         'meanDeviation','Mean deviation from the clean run','normalized action',1,faults
         'peakDeviation','Peak deviation from the clean run','normalized action',1,faults
-        'TV','Total variation (TV) of the action','per step, normalized',1,everything
-        'responseSteps','Response to the demand step','steps (0.1 s each)',1,"demand"
+        'TV','Total variation of the action','per step, normalized',1,everything
         'servedMean_bps','Served traffic','Mbit/s',1e-6,everything
         'bitsPerJ','Energy efficiency','kbit/J',1e-3,everything};
-    [fig,layout] = newFigure(size(panels,1),numel(Ms),max(900,620*numel(Ms)),1700, ...
-        'Method comparison', ...
-        {'Points: mean over seeds; whiskers: smallest to largest seed. Lower deviation, TV and response are better.', ...
-        'The QP objective is solved twice (quadprog and KKT), so those two points should coincide.'});
+    % The response panel is one line of text when all its values are equal.
+    checks = panels(:,[1 5]);
+    response = t.responseSteps(t.scenario == "demand" & t.status == "ok");
+    responseLine = strings(0,1);
+    if ~isempty(response)
+        checks(end+1,:) = {'responseSteps',"demand"};
+        if all(isnan(response))
+            responseLine = "Response to the demand step: never settled for any method or seed.";
+        elseif all(response == response(1))
+            responseLine = sprintf(['Response to the demand step: %g steps for every ' ...
+                'method and seed (0 = never leaves the 0.05 band).'],response(1));
+        else
+            panels(end+1,:) = {'responseSteps','Response to the demand step', ...
+                'steps (0.1 s each)',1,"demand"};
+        end
+    end
+    note = failureNote(t,checks);
+
+    subheading = [ ...
+        "Points: mean over seeds; whiskers: smallest to largest seed. Lower deviation and response are better."
+        "Total variation is how much the action moves per step; less movement can also mean ignoring a real change."
+        "quadprog and KKT solve one QP objective, so their points should coincide."
+        responseLine
+        wrapText(note)];
+    [fig,layout] = newFigure(size(panels,1),numel(loads),max(1000,650*numel(loads)), ...
+        280*size(panels,1)+260, ...
+        sprintf("Method comparison, %s, K = %d",cellsText(t.M(1)),t.K(1)),subheading);
     for p = 1:size(panels,1)
         [metric,heading,unit,factor,scenarios] = panels{p,:};
-        for M = Ms
+        axesOfRow = gobjects(0);
+        values = cell(0,1);
+        remarks = cell(0,1);
+        for load = loads
             ax = newAxes(layout);
-            present = scenarios(ismember(scenarios,t.scenario(t.M == M)));
+            present = scenarios(ismember(scenarios,t.scenario(column == load)));
             handles = gobjects(0);
-            left = strings(0);      % seeds that never settled
-            drawn = [];             % all values shown, for the axis limits
+            drawn = [];
             for s = styles
                 [mid,low,high] = deal(nan(size(present)));
                 for i = 1:numel(present)
-                    rows = t(t.M == M & t.scenario == present(i) & t.method == s.key,:);
+                    rows = used(usedColumn == load & used.scenario == present(i) ...
+                        & used.method == s.key,:);
                     if ~isempty(rows)
                         [mid(i),low(i),high(i)] = overSeeds(rows,metric);
-                        missing = sum(isnan(rows.(metric)));
-                        if strcmp(metric,'responseSteps') && missing > 0
-                            left(end+1) = sprintf('%s %d of %d',s.key,missing,height(rows)); %#ok<AGROW>
-                        end
                     end
                 end
                 handles(end+1) = drawSeries(ax,(1:numel(present)) + .13*s.offset, ...
                     factor*mid,factor*low,factor*high,s,'none'); %#ok<AGROW>
                 drawn = [drawn, factor*low, factor*high]; %#ok<AGROW>
             end
-            padLimits(ax,drawn);
             set(ax,'XTick',1:numel(present),'XTickLabel',cellstr(present), ...
                 'XLim',[.5 max(1,numel(present))+.5]);
-            ylabel(ax,unit);
-            title(ax,sprintf('%s, M = %d, K = %s',heading,M, ...
-                strjoin(string(unique(t.K(t.M == M))),'/')),'Color','#191919');
+            title(ax,sprintf('%s, %s load',heading,load),'Color','#191919');
+            if p == size(panels,1)
+                xlabel(ax,'scenario');
+            end
+            remark = strings(0,1);
+            if endsWith(metric,'Deviation') && any(t.method == "priority")
+                remark = "priority ignores the faulty xApp at default weights; see the weight figure";
+            end
             if isempty(present)
                 text(ax,.5,.5,'no runs of this scenario','Units','normalized', ...
                     'HorizontalAlignment','center','Color','#555555');
-            elseif strcmp(metric,'responseSteps')
-                note = strings(0);
-                if any(drawn == 0)
-                    note = "0 = the action never leaves the 0.05 band after the step";
-                end
-                if ~isempty(left)
-                    note(end+1) = "Never settled, left out: " + strjoin(left,', '); %#ok<AGROW>
-                end
-                if ~isempty(note)
-                    subtitle(ax,note,'FontSize',9,'Color','#555555','Interpreter','none');
-                end
             end
+            axesOfRow(end+1) = ax; %#ok<AGROW>
+            values{end+1} = drawn; %#ok<AGROW>
+            remarks{end+1} = remark; %#ok<AGROW>
         end
+        setRowLimits(axesOfRow,values,unit,remarks);
     end
-    xlabel(layout,'Scenario','Color','#191919');
     addLegend(handles);
-    file = saveFigure(fig,folder,'comparison.png');
+    file = saveFigure(fig,folder,sprintf('comparison_M%dK%d.png',t.M(1),t.K(1)));
 end
 
-function padLimits(ax,values)
+function [file,note,used] = weightsFigure(t,folder)
+    styles = methodStyles();
+    used = t(t.status == "ok",:);
+    note = failureNote(t,{'meanDeviation',[];'peakDeviation',[]});
+    weights = unique(t.faultyWeight).';
+    loads = ["light","congestion"];
+    loads = loads(ismember(loads,t.load));
+    subheading = [ ...
+        "Spike scenario. Points: mean over seeds; whiskers: smallest to largest seed."
+        "The weights are evenly spaced categories, not a linear axis; points sit side by side."
+        wrapText(note)];
+    [fig,layout] = newFigure(2,numel(loads),max(1000,650*numel(loads)),850, ...
+        sprintf("Deviation against the weight of the faulty xApp, %s, K = %s", ...
+        strjoin(arrayfun(@cellsText,unique(t.M).'),' and '), ...
+        strjoin(string(unique(t.K)),'/')),subheading);
+    panels = {'meanDeviation','Mean deviation';'peakDeviation','Peak deviation'};
+    for p = 1:2
+        axesOfRow = gobjects(0);
+        values = cell(0,1);
+        for load = loads
+            ax = newAxes(layout);
+            handles = gobjects(0);
+            drawn = [];
+            for s = styles
+                [mid,low,high] = deal(nan(size(weights)));
+                for i = 1:numel(weights)
+                    rows = used(used.load == load & used.faultyWeight == weights(i) ...
+                        & used.method == s.key,:);
+                    if ~isempty(rows)
+                        [mid(i),low(i),high(i)] = overSeeds(rows,panels{p,1});
+                    end
+                end
+                handles(end+1) = drawSeries(ax,(1:numel(weights)) + .15*s.offset, ...
+                    mid,low,high,s,'none'); %#ok<AGROW>
+                drawn = [drawn, low, high]; %#ok<AGROW>
+            end
+            set(ax,'XTick',1:numel(weights),'XTickLabel',compose('%g',weights), ...
+                'XLim',[.5 numel(weights)+.5]);
+            title(ax,sprintf('%s, %s load',panels{p,2},load),'Color','#191919');
+            if p == 2
+                xlabel(ax,'weight of the faulty xApp');
+            end
+            axesOfRow(end+1) = ax; %#ok<AGROW>
+            values{end+1} = drawn; %#ok<AGROW>
+        end
+        setRowLimits(axesOfRow,values,'normalized action',cell(size(values)));
+    end
+    addLegend(handles);
+    file = saveFigure(fig,folder,'weights.png');
+end
+
+function note = failureNote(t,checks)
+% What a reader must know about the cases behind a figure. checks lists the
+% plotted metrics and, for each, its scenarios ([] = all). A case is one seed
+% and scenario.
+    parts = strings(0,1);
+    for s = methodStyles()
+        rows = t(t.method == s.key,:);
+        ok = rows.status == "ok";
+        said = strings(0,1);
+        for status = unique(rows.status(~ok)).'
+            said(end+1) = sprintf('%d cases %s (left out)', ...
+                sum(rows.status == status),status); %#ok<AGROW>
+        end
+        fallback = ok & rows.fallbackCount > 0;
+        if any(fallback)
+            said(end+1) = sprintf('%d fallback steps in %d cases (kept in the means)', ...
+                sum(rows.fallbackCount(fallback)),sum(fallback)); %#ok<AGROW>
+        end
+        for c = 1:size(checks,1)
+            [metric,scenarios] = checks{c,:};
+            wanted = ok;
+            if ~isempty(scenarios)
+                wanted = ok & ismember(rows.scenario,scenarios);
+            end
+            lost = sum(isnan(rows.(metric)(wanted)));
+            if lost > 0
+                said(end+1) = sprintf('%s missing in %d cases (left out)', ...
+                    metric,lost); %#ok<AGROW>
+            end
+        end
+        if ~isempty(said)
+            parts(end+1) = s.key + ": " + strjoin(said,', '); %#ok<AGROW>
+        end
+    end
+    if isempty(parts)
+        note = "No failures or fallbacks.";
+    else
+        note = "Failures and gaps (a case is one seed and scenario). " + strjoin(parts,'; ') + ".";
+    end
+end
+
+function lines = wrapText(note)
+    lines = strtrim(string(regexp(char(note),'.{1,115}(\s+|$)|\S+\s*','match'))).';
+end
+
+function s = cellsText(M)
+    if M == 1
+        s = "1 cell";
+    else
+        s = sprintf("%d cells",M);
+    end
+end
+
+function setRowLimits(axesOfRow,values,unit,remarks)
+% One y range for the panels of a row, which are compared across loads,
+% unless that would squeeze one of them to less than 15% of the height.
+    everything = [values{:}];
+    span = @(v) max([v(isfinite(v)) -Inf]) - min([v(isfinite(v)) Inf]);
+    spans = cellfun(span,values);
+    shared = all(~(spans > 0) | spans >= .15*span(everything));
+    for i = 1:numel(axesOfRow)
+        ax = axesOfRow(i);
+        shown = values{i};
+        if shared
+            shown = everything;
+        end
+        lower = padLimits(ax,shown);
+        label = string(unit);
+        if lower > 0
+            label = label + " (axis not from 0)";
+        end
+        ylabel(ax,label);
+        remark = remarks{i};
+        if ~shared && numel(axesOfRow) > 1
+            remark = [remark; "own y range: not comparable by eye with the other load"]; %#ok<AGROW>
+        end
+        if ~isempty(remark)
+            subtitle(ax,remark,'FontSize',9,'Color','#555555','Interpreter','none');
+        end
+    end
+end
+
+function lower = padLimits(ax,values)
 % Room around the markers; no negative ticks, as no metric is below zero.
+    lower = 0;
     values = values(isfinite(values));
     if isempty(values)
         return
     end
-    pad = .1*(max(values) - min(values));
+    % At least 2% of the value, so that seed noise does not fill the panel.
+    pad = max(.1*(max(values) - min(values)), .02*max(values));
     if pad == 0
-        pad = max(.1*max(values),.5);
+        pad = .5;
     end
-    ylim(ax,[min(values)-pad, max(values)+pad]);
+    lower = min(values) - pad;
+    ylim(ax,[lower, max(values)+pad]);
     ticks = yticks(ax);
     yticks(ax,ticks(ticks >= 0));
-end
-
-function file = weightsFigure(t,folder)
-    styles = methodStyles();
-    weights = unique(t.faultyWeight).';
-    [fig,layout] = newFigure(2,1,900,850, ...
-        'Deviation against the weight of the faulty xApp', ...
-        {'Spike scenario. Points: mean over seeds; whiskers: smallest to largest seed.', ...
-        'Points are spread slightly sideways so that equal values stay visible.'});
-    panels = {'meanDeviation','Mean deviation';'peakDeviation','Peak deviation'};
-    step = min([diff(weights) .1]);
-    for p = 1:2
-        ax = newAxes(layout);
-        handles = gobjects(0);
-        for s = styles
-            [mid,low,high] = deal(nan(size(weights)));
-            for i = 1:numel(weights)
-                rows = t(t.faultyWeight == weights(i) & t.method == s.key,:);
-                if ~isempty(rows)
-                    [mid(i),low(i),high(i)] = overSeeds(rows,panels{p,1});
-                end
-            end
-            handles(end+1) = drawSeries(ax,weights + .12*step*s.offset, ...
-                mid,low,high,s,s.line); %#ok<AGROW>
-        end
-        title(ax,panels{p,2},'Color','#191919');
-        ylabel(ax,'normalized action');
-    end
-    xlabel(layout,'Weight of the faulty xApp','Color','#191919');
-    addLegend(handles);
-    file = saveFigure(fig,folder,'weights.png');
 end

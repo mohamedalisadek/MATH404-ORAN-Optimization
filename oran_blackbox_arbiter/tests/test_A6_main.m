@@ -8,6 +8,7 @@ restore = onCleanup(@() cleanup(oldPath,oldFolder));
 
 testSingle(root);
 testUnknown();
+testFullGrid();
 path(oldPath);
 addpath(root,fullfile(root,'core'),fullfile(root,'results','A'));
 testPlot(fullfile(root,'lp'),fullfile(root,'qp'),fullfile(root,'radio'));
@@ -35,22 +36,54 @@ assert(isequal(path,before),'main must restore the path of its caller')
 
 t = readtable(csv,'TextType','string');
 assert(isequal(t.Properties.VariableNames,{'method','p_slice1','p_slice2', ...
-    's_slice1','s_slice2','cost','Jabs','Jsq','runtime_ms','maxViolation', ...
-    'served_bps_total','energy_J','bitsPerJ'}))
+    's_slice1','s_slice2','cost','Jabs','Jsq','runtimeMedian_ms', ...
+    'maxViolation','served_bps_total','energy_J','bitsPerJ'}))
 assert(isequal(t.method,["priority";"average";"lp";"qp";"kkt"]))
 expected = [1 .2 .8 .2; 8/15 .4 17/30 11/30; .4 .2 .5 .3; ...
     .57 .35 .595 .335; .57 .35 .595 .335];
 assert(max(abs(t{:,2:5}-expected),[],'all') < 1e-6,'action values differ from the guide')
 assert(all(abs(t.cost(4:5)-.25135) < 1e-6) && all(abs(t.Jsq(4:5)-.25135) < 1e-6))
 assert(abs(t.cost(3)-t.Jabs(3)) < 1e-9)     % the LP cost is its L1 disagreement
-assert(all(t.maxViolation <= 1e-8) && all(t.runtime_ms >= 0))
+assert(all(t.maxViolation <= 1e-8) && all(t.runtimeMedian_ms > 0))
 assert(all(t.served_bps_total > 0 & t.energy_J > 0 & t.bitsPerJ > 0))
 end
 
 function testUnknown()
 assertError(@() main('quick'),'main:UnknownMode')
 assertError(@() main('full','base2'),'main:UnknownPart')
+assertError(@() main('full',''),'main:UnknownPart')
 assertError(@() main('pilot','base1'),'main:UnknownPart')
+end
+
+function testFullGrid()
+jobs = main('jobs');        % the job list of 'full'; runs nothing
+parts = {jobs.part};
+assert(isequal(unique(parts,'stable'), ...
+    {'base1','base3','light1','light3','weights','scaling'}))
+folders = {jobs.folder};
+assert(numel(unique(folders)) == numel(folders),'folders must be unique')
+
+all4 = {'clean','spike','drift','demand'};
+expected = {'base1',1,'congestion',all4; 'base3',3,'congestion',all4; ...
+    'light1',1,'light',all4(1:3); 'light3',3,'light',all4(1:3)};
+for i = 1:size(expected,1)
+    j = jobs(strcmp(parts,expected{i,1}));
+    assert(isscalar(j) && j.M == expected{i,2} && j.K == 3 && j.T == 1000)
+    assert(isequal(j.seeds,1:30) && strcmp(j.load,expected{i,3}))
+    assert(isequal(j.scenarios,expected{i,4}) && isempty(j.weight))
+end
+
+j = jobs(strcmp(parts,'weights'));
+assert(numel(j) == 12 && all([j.M] == 1 & [j.K] == 3 & [j.T] == 100))
+assert(all(arrayfun(@(x) isequal(x.seeds,1:10) && isequal(x.scenarios,{'spike'}),j)))
+for load = {'light','congestion'}
+    assert(isequal(sort([j(strcmp({j.load},load{1})).weight]),[.1 .3 .49 .5 .51 .7]))
+end
+
+j = jobs(strcmp(parts,'scaling'));
+assert(isequal(sortrows([[j.M].' [j.K].']),[1 3;1 5;1 10;1 15;3 3;3 5;3 10;3 15]))
+assert(all(arrayfun(@(x) x.T == 100 && isequal(x.seeds,1:5) ...
+    && isequal(x.scenarios,{'clean'}) && strcmp(x.load,'congestion'),j)))
 end
 
 function testPlot(varargin)
@@ -58,44 +91,90 @@ addpath(varargin{:});
 folder = tempname;
 mkdir(folder);
 remove = onCleanup(@() rmdir(folder,'s'));
-spec = struct('M',1,'K',3,'T',10,'seeds',1:2, ...
+
+% One small real batch per load; the other folders are edited copies of it.
+spec = struct('M',1,'K',3,'T',8,'seeds',1:2, ...
     'methods',{{'priority','average','lp','qp','kkt'}}, ...
-    'scenarios',{{'clean','spike','demand'}},'outDir',fullfile(folder,'M1K3'));
-writeCsvOnly(spec);
+    'scenarios',{{'clean','spike','demand'}},'outDir',fullfile(folder,'base','M1K3'));
+base = writeBatch(spec);
 
-% Without scaling or weights folders: two figures from the CSVs alone.
+% Base data only: runtime and one comparison figure per problem size.
 out = plot_A(folder);
-assertPngs(folder,{'comparison.png','runtime.png'});
-assert(strcmp(out.timingSource,'other') && numel(out.files)==2)
+assertPngs(folder,out,{'comparison_M1K3.png','runtime.png'});
+assert(strcmp(out.timingSource,'other'))
+assert(all(contains(string(out.notes),"No failures or fallbacks")))
 
-% Weights and scaling folders add the third figure and supply the timings.
-spec.scenarios = {'spike'};
-spec.faultyWeight = .5;
-spec.outDir = fullfile(folder,'weights','w0.5');
-writeCsvOnly(spec);
-spec = rmfield(spec,'faultyWeight');
-spec.scenarios = {'clean'};
-spec.outDir = fullfile(folder,'scaling','M1K3');
-writeCsvOnly(spec);
+spec.scenarios = {'clean','spike'};
+spec.load = 'light';
+spec.outDir = fullfile(folder,'light','M1K3');
+light = writeBatch(spec);
+assert(all(light.load == "light"))
+
+% A fallback, a stopped case and an unavailable method must all be named.
+lp = base.method == "lp";
+base.status(lp) = "unavailable";
+base{lp,{'meanDeviation','peakDeviation','TV','medianMs','p95Ms','p99Ms', ...
+    'bitsPerJ','responseSteps','servedMean_bps','fallbackCount'}} = NaN;
+for scenario = ["clean","spike"]   % one such case in each scenario
+    in = base.scenario == scenario;
+    base.fallbackCount(find(in & base.method == "qp",1)) = 3;
+    base.status(find(in & base.method == "kkt",1)) = "stopped";
+end
+writetable(base,fullfile(folder,'base','M1K3','summary.csv'));
+for load = ["light","congestion"]
+    for weight = [.3 .7]
+        t = base(base.scenario == "spike",:);
+        t.load(:) = load;
+        t.faultyWeight(:) = weight;
+        writeCopy(t,folder,'weights',sprintf('%s_w%g',load,weight));
+    end
+end
+t = base(base.scenario == "clean",:);
+writeCopy(t,folder,'scaling','M1K3');
+
 out = plot_A(folder);
-assertPngs(folder,{'comparison.png','runtime.png','weights.png'});
-assert(strcmp(out.timingSource,'scaling') && numel(out.files)==3)
+assertPngs(folder,out,{'comparison_M1K3.png','runtime.png','weights.png'});
+assert(strcmp(out.timingSource,'scaling'))
+% runtime reads scaling (clean), comparison all base rows, weights four spike copies.
+fallbackText = ["3 fallback steps in 1 cases","6 fallback steps in 2 cases", ...
+    "12 fallback steps in 4 cases"];
+for i = 1:numel(out.files)
+    note = string(out.notes{i});
+    assert(contains(note,"lp:") && contains(note,"unavailable"),note)
+    assert(contains(note,"qp:") && contains(note,fallbackText(i)),note)
+    assert(contains(note,"kkt:") && contains(note,"stopped"),note)
+    assert(~contains(note,"No failures"),note)
+    assert(all(out.used{i}.status == "ok"),'only ok cases enter the means')
+    assert(height(out.used{i}) > 0)
+end
 
 assertError(@() plot_A(fullfile(folder,'nothing')),'plot_A:NoData')
 end
 
-function writeCsvOnly(spec)
+function summary = writeBatch(spec)
+% Run a batch and keep only its summary.csv, which is returned as read.
 out = run_batch(spec);
 isSummary = endsWith(out.files,'summary.csv');
 delete(out.files{~isSummary});
+summary = readtable(out.files{isSummary},'TextType','string','Delimiter',',');
 end
 
-function assertPngs(folder,names)
+function writeCopy(t,varargin)
+folder = fullfile(varargin{:});
+mkdir(folder);
+writetable(t,fullfile(folder,'summary.csv'));
+end
+
+function assertPngs(folder,out,names)
 found = dir(fullfile(folder,'*.png'));
-assert(isequal(sort({found.name}),names))
-assert(all([found.bytes] > 1e4))
-pixel = imread(fullfile(folder,names{1}));
-assert(all(pixel(1,1,:)==255,'all'),'figure background must be white')
+assert(isequal(sort({found.name}),sort(names)))
+assert(numel(out.files) == numel(names) && numel(out.notes) == numel(names))
+for i = 1:numel(found)
+    assert(found(i).bytes > 1e4)
+    pixel = imread(fullfile(folder,found(i).name));
+    assert(all(pixel([1 end],[1 end],:) == 255,'all'), ...
+        '%s: background must be white',found(i).name)
+end
 end
 
 function assertError(fn,id)
