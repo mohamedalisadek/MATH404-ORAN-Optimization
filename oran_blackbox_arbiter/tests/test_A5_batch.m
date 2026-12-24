@@ -10,6 +10,10 @@ testHiddenClean();
 testFiles();
 testDemand();
 testLoad();
+testOutDir();
+testCellShapes();
+testInvalidSpec();
+testStepIndex();
 testWeights();
 testZeroDemand();
 testRepeatable();
@@ -45,11 +49,12 @@ res.kpi.jain = nan(4,1);
 res.loop_ms = [11;12;13;100];
 s = summarize_runs(fakeRes(zeros(2,4)),res,100,[]);
 assert(s.medianMs==30 && s.p95Ms==200 && s.p99Ms==200)
-assert(s.missedFraction==.25 && s.loopMedianMs==12.5)
+assert(s.missedFraction==.5 && s.loopMedianMs==12.5)
 assert(s.fallbackCount==2 && s.nanCount==6)
 assert(abs(s.bitsPerJ-15.5/10)<1e-12)               % totals, not a mean of ratios
 assert(s.servedMean_bps==3 && s.demandSatisfaction==.75 && isnan(s.jain))
-assert(summarize_runs(res,[],250,[]).missedFraction==0)
+% A step whose solver threw has no runtime and counts as missed.
+assert(summarize_runs(res,[],250,[]).missedFraction==.25)
 end
 
 function testResponseSteps()
@@ -221,6 +226,69 @@ for bad = {'heavy',3}
     spec.load = bad{1};
     assertError(@() run_batch(spec),'core:UnknownLoad')
 end
+end
+
+function testOutDir()
+spec = baseSpec();
+spec.seeds = 1;
+spec.outDir = "";
+here = dir;
+out = run_batch(spec);
+assert(isempty(out.files) && isequal({here.name},{dir().name}))
+file = tempname;
+fclose(fopen(file,'w'));
+remove = onCleanup(@() delete(file));
+spec.methods = {'median'};          % would fail as soon as anything ran
+for bad = {5,{'x'},["a","b"],file}
+    spec.outDir = bad{1};
+    assertError(@() run_batch(spec),'core:InvalidOutDir')
+end
+end
+
+function testCellShapes()
+spec = baseSpec();
+spec.seeds = 1;
+spec.scenarios = {'spike','demand'};
+a = run_batch(spec);
+spec.scenarios = spec.scenarios.';
+spec.methods = spec.methods.';
+b = run_batch(spec);
+assert(isequal(a.summary.run_id,b.summary.run_id))
+end
+
+function testInvalidSpec()
+spec = baseSpec();
+spec.seeds = 1;
+for value = {0,1,-.1,1.5,NaN,[.2 .3],'a'}
+    bad = spec; bad.faultyWeight = value{1};
+    assertError(@() run_batch(bad),'core:InvalidSpec')
+end
+one = spec; one.K = 1;
+bad = one; bad.faultyWeight = .5;
+assertError(@() run_batch(bad),'core:InvalidSpec')
+for scenario = {'spike','drift'}
+    bad = one; bad.scenarios = scenario;
+    assertError(@() run_batch(bad),'core:InvalidSpec')
+end
+one.scenarios = {'clean','demand'};
+assert(all(isnan(run_batch(one).summary.faultyWeight)))
+bad = spec; bad.radio.scenario = 'light';
+assertError(@() run_batch(bad),'core:InvalidSpec')
+bad = spec; bad.scenarios = {'burst'};
+assertError(@() run_batch(bad),'core:UnknownScenario')
+end
+
+function testStepIndex()
+spec = baseSpec();
+spec.seeds = 1;
+spec.scenarios = {'demand'};
+[~,saved,folder] = runSaved(spec);
+remove = onCleanup(@() rmdir(folder,'s'));
+assert(saved.cfg.radio.stepIndex==4)                % floor(6/2)+1
+spec.radio.stepIndex = 2;
+[~,saved,moved] = runSaved(spec);
+removeMoved = onCleanup(@() rmdir(moved,'s'));
+assert(saved.cfg.radio.stepIndex==2)
 end
 
 function testWeights()

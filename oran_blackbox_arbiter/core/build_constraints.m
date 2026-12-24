@@ -2,10 +2,15 @@ function con = build_constraints(u_prev,cfg)
 % BUILD_CONSTRAINTS  Bounds and cell budgets around the previous action.
 %   con = build_constraints(u_prev,cfg) returns lb, ub (d x 1), Aineq
 %   (2M x d) and bineq (2M x 1) in normalized units. The first M rows limit
-%   each cell's power, the next M its shares. Errors core:InfeasibleConfig or
-%   core:InfeasibleAction when the limits or u_prev cannot be satisfied.
+%   each cell's power, the next M its shares. Errors core:InfeasibleConfig
+%   (limits that are not finite or cannot be satisfied) or
+%   core:InfeasibleAction (u_prev breaks them).
 
     M = cfg.M; N = cfg.N; q = M*N; tol = cfg.tol;
+    limits = [cfg.Pmin_W; cfg.Pmax_W; cfg.Ptot_W; cfg.dp_W; cfg.ds; cfg.sMin(:)];
+    if any(~isfinite(limits))
+        error('core:InfeasibleConfig','Limits and share floors must be finite.');
+    end
     span = cfg.Pmax_W - cfg.Pmin_W;
     if span <= 0 || cfg.dp_W < 0 || cfg.ds < 0 || numel(cfg.sMin) ~= N
         error('core:InfeasibleConfig', ...

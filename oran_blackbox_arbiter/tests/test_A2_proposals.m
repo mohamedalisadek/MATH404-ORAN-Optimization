@@ -58,7 +58,34 @@ assert(all(U(:)<=1) && all(U(:,13)==1))           % offsets are clipped
 U = propose_actions(struct('demand_bps',[1e6;5e5;3e6;1.5e6]),u2,c2);
 assert(isequal(size(U),[8 3]))
 assert(norm(U([1 2 5 6],:)-U1,inf)<1e-10 && norm(U([3 4 7 8],:)-U3,inf)<1e-10)
+testPreviousAction();
+testRejectedFaults();
 disp('test_A2_proposals passed')
+end
+
+function testPreviousAction()
+[c,~,u0] = default_config(2,5,1);
+obs = struct('demand_bps',[1e6;5e5;3e6;1.5e6]);
+other = [.2;.9;.7;.1;.3;.6;.25;.75];
+assert(~isequal(other,u0))
+gap = propose_actions(obs,u0,c) - propose_actions(obs,other,c);
+assert(max(abs(gap),[],'all')<1e-12)
+end
+
+function testRejectedFaults()
+U = .5*ones(4,3);
+f = struct('kind','drift','xapp',2,'start',5,'rate',-.01);
+for t = [1 5]
+    assertError(@() inject_fault(U,f,t),'core:InvalidFault')
+end
+% A bad xApp is caught at once, not only when the fault starts.
+for kind = {'spike','drift'}
+    f = struct('kind',kind{1},'xapp',4,'start',5,'rate',0);
+    for t = [1 5 9]
+        assertError(@() inject_fault(U,f,t),'core:InvalidFault')
+    end
+end
+assert(isequal(inject_fault(U,struct('kind','none','xapp',4,'start',5,'rate',0),5),U))
 end
 
 function assertNoFault(rec)

@@ -12,10 +12,13 @@ function res = run_case(cfg,method,trace,w,u0,fault,opts)
 %   actions, res.U (d x K x T) the proposals given to the solver, res.kpi the
 %   radio ratios (NaN when undefined), res.loop_ms the step times,
 %   res.tieIncomplete the accepted exitflag-0 steps and res.log the messages.
-%   A solver that throws, reports failure or returns an infeasible action is
-%   replaced by the previous action (rows.fallback). res.status is 'ok',
-%   'stopped' (the previous action is infeasible) or 'unavailable' (linprog
-%   or quadprog is missing, no rows). Errors core:UnknownMethod.
+%   A solver that throws, reports failure, returns an infeasible action
+%   or lacks action, exitflag, feasible or runtime_ms is replaced by the
+%   previous action (rows.fallback). res.status is 'ok', 'stopped' (the
+%   previous action is infeasible) or 'unavailable' (linprog or quadprog is
+%   missing or unlicensed, no rows). Errors core:UnknownMethod,
+%   core:InvalidOptions (unknown opts field or wrong replayPrev size) and
+%   core:InfeasibleConfig from build_constraints.
 
     opts = withDefaults(opts);
     if isempty(fault)
@@ -25,6 +28,9 @@ function res = run_case(cfg,method,trace,w,u0,fault,opts)
 
     T = numel(trace);
     d = numel(u0);
+    if ~isempty(opts.replayPrev) && ~isequal(size(opts.replayPrev),[d T])
+        error('core:InvalidOptions','replayPrev must be %d x %d.',d,T);
+    end
     X = zeros(d,T);
     U = zeros(d,cfg.K,T);
     messages = cell(0,1);
@@ -35,15 +41,17 @@ function res = run_case(cfg,method,trace,w,u0,fault,opts)
 
     status = 'ok';
     n = 0;      % completed steps
-    if ~isempty(needs) && exist(needs,'file') == 0
+    if ~isempty(needs) && (exist(needs,'file') == 0 ...
+            || ~license('test','Optimization_Toolbox'))
         status = 'unavailable';
-        messages{end+1,1} = sprintf('%s not found: Optimization Toolbox is required.',needs);
+        messages{end+1,1} = sprintf( ...
+            '%s not found or not licensed: Optimization Toolbox is required.',needs);
         T = 0;
     end
 
     u_last = u0;
     for t = 1:T
-        clock = tic;
+        stepTimer = tic;
         obs = trace(t);
         u_prev = u_last;
         if ~isempty(opts.replayPrev)
@@ -64,12 +72,12 @@ function res = run_case(cfg,method,trace,w,u0,fault,opts)
         U_prop = propose_actions(obs,u_prev,cfg);
         U_prop = inject_fault(U_prop,fault,t);
 
-        [x,exitflag(t),runtime_ms(t),reason] = trySolver(solver,U_prop,w,u_prev,cfg);
+        [x,exitflag(t),runtime_ms(t),reason,detail] = trySolver(solver,U_prop,w,u_prev,cfg);
         if isempty(reason)
             tieIncomplete(t) = exitflag(t) == 0;
             if tieIncomplete(t)
-                messages{end+1,1} = sprintf(['step %d: tie-breaking incomplete ' ...
-                    '(exitflag 0), action passed the check'],t); %#ok<AGROW>
+                messages{end+1,1} = sprintf( ...
+                    'step %d: solver stopped early (exitflag 0)%s',t,detail); %#ok<AGROW>
             end
         else
             fallback(t) = true;
@@ -101,7 +109,7 @@ function res = run_case(cfg,method,trace,w,u0,fault,opts)
         jain(t) = kpi.jain;
         u_last = x;
         n = t;
-        loop_ms(t) = toc(clock)*1000;
+        loop_ms(t) = toc(stepTimer)*1000;
     end
 
     k = (1:n).';
@@ -123,6 +131,10 @@ end
 
 function opts = withDefaults(given)
     opts = struct('seed',NaN,'scenario','','run_id','','mock',false,'replayPrev',[]);
+    unknown = setdiff(fieldnames(given),fieldnames(opts));
+    if ~isempty(unknown)
+        error('core:InvalidOptions','Unknown option ''%s''.',unknown{1});
+    end
     for name = fieldnames(given).'
         opts.(name{1}) = given.(name{1});
     end
@@ -153,17 +165,28 @@ function [solver,name,needs] = pickSolver(method)
     end
 end
 
-function [x,exitflag,runtime_ms,reason] = trySolver(solver,U_prop,w,u_prev,cfg)
-% Run one solver and check its answer. reason is empty when x may be executed.
+function [x,exitflag,runtime_ms,reason,detail] = trySolver(solver,U_prop,w,u_prev,cfg)
+% Run one solver and check its answer. reason is empty when x may be executed;
+% detail is ': ' and the solver's own message, when it has one.
+    x = [];
+    exitflag = -99;
+    runtime_ms = NaN;
     reason = '';
+    detail = '';
     try
         sol = solver(U_prop,w,u_prev,cfg);
     catch err
-        x = [];
-        exitflag = -99;
-        runtime_ms = NaN;
         reason = sprintf('solver threw %s: %s',err.identifier,err.message);
         return
+    end
+    needed = {'action','exitflag','feasible','runtime_ms'};
+    missing = needed(~isfield(sol,needed));
+    if ~isempty(missing)
+        reason = ['solver result is missing ' strjoin(missing,', ')];
+        return
+    end
+    if isfield(sol,'info') && isfield(sol.info,'message')
+        detail = sprintf(': %s',sol.info.message);
     end
     x = sol.action;
     exitflag = sol.exitflag;
@@ -171,10 +194,7 @@ function [x,exitflag,runtime_ms,reason] = trySolver(solver,U_prop,w,u_prev,cfg)
 
     [ok,violation] = check_action(x,cfg.con,cfg.tol);
     if ~sol.feasible || exitflag < 0
-        reason = sprintf('solver reported failure (exitflag %g)',exitflag);
-        if isfield(sol,'info') && isfield(sol.info,'message')
-            reason = [reason ': ' sol.info.message];
-        end
+        reason = sprintf('solver reported failure (exitflag %g)%s',exitflag,detail);
     elseif ~ok
         reason = sprintf('action failed the check (maxViolation %.3e)',violation);
     end

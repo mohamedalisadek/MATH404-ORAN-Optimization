@@ -2,11 +2,13 @@ function out = run_batch(spec)
 % RUN_BATCH  Matched clean, fault and demand runs over seeds and methods.
 %   out = run_batch(spec) takes spec.M, K, T, seeds, methods (cellstr of
 %   run_case method names), scenarios (cellstr of 'clean', 'spike', 'drift',
-%   'demand') and outDir. Optional: faultyWeight (weight of xApp 2, the
-%   faulted one, the others splitting the rest equally; [] keeps the default
-%   weights), load (traffic of clean, spike and drift: 'congestion', the
-%   default, or 'light'; demand always uses the 'step' trace), radio (fields merged into cfg.radio) and mock (marks every
-%   result as mock, which can never be exported: core:MockExport).
+%   'demand') and outDir (folder to write to; '' or "" writes nothing).
+%   Optional: faultyWeight (weight of xApp 2, the faulted one, inside (0,1),
+%   the others splitting the rest equally; [] keeps the default weights),
+%   load (traffic of clean, spike and drift: 'congestion', the default, or
+%   'light'; demand always uses the 'step' trace), radio (fields merged into
+%   cfg.radio) and mock (marks every result as mock, which can never be
+%   exported: core:MockExport).
 %
 %   spike and drift are paired with the clean run of the same seed and
 %   method, which is run even when 'clean' is not requested; it is then left
@@ -15,7 +17,11 @@ function out = run_batch(spec)
 %   load is 'step' for demand rows; run_id, which includes it, matches the
 %   rows), and out.files the files written to outDir (none when outDir is empty):
 %   runs.csv, summary.csv, failures.csv, faults.csv and runs.mat.
-%   Errors core:UnknownScenario, core:UnknownLoad and core:MockExport.
+%   radio.stepIndex is the step of the demand change (default floor(T/2)+1);
+%   radio.scenario is not accepted, as scenario and load choose it. A
+%   faultyWeight, spike or drift needs K >= 2.
+%   Errors core:UnknownScenario, core:UnknownLoad, core:InvalidSpec,
+%   core:InvalidOutDir and core:MockExport.
 
     deadline_ms = 100;      % the control interval
     spec = withDefaults(spec);
@@ -23,24 +29,38 @@ function out = run_batch(spec)
             || ~any(strcmp(spec.load,{'congestion','light'}))
         error('core:UnknownLoad','load must be ''congestion'' or ''light''.');
     end
+    outDir = checkOutDir(spec.outDir);
+    if isfield(spec.radio,'scenario')
+        error('core:InvalidSpec','radio.scenario is set by scenarios and load.');
+    end
     [cfg,w,u0] = default_config(spec.M,spec.K,spec.T);
     for name = fieldnames(spec.radio).'
         cfg.radio.(name{1}) = spec.radio.(name{1});
     end
+    if ~isfield(cfg.radio,'stepIndex')
+        cfg.radio.stepIndex = floor(cfg.T/2) + 1;
+    end
     weightLabel = 'def';
     if ~isempty(spec.faultyWeight)
-        validateattributes(spec.faultyWeight,{'numeric'},{'scalar','real','>=',0,'<=',1});
+        value = spec.faultyWeight;
+        if ~(isnumeric(value) && isreal(value) && isscalar(value) && value > 0 && value < 1)
+            error('core:InvalidSpec','faultyWeight must be inside (0,1).');
+        end
         w = repmat((1-spec.faultyWeight)/(cfg.K-1),cfg.K,1);
         w(2) = spec.faultyWeight;
         weightLabel = sprintf('%.10g',spec.faultyWeight);
     end
 
-    methodList = unique(spec.methods,'stable');
+    methodList = unique(reshape(spec.methods,1,[]),'stable');
     seeds = unique(spec.seeds,'stable');
-    requested = unique(spec.scenarios,'stable');
+    requested = unique(reshape(spec.scenarios,1,[]),'stable');
     unknown = setdiff(requested,{'clean','spike','drift','demand'});
     if ~isempty(unknown)
         error('core:UnknownScenario','Unknown scenario ''%s''.',unknown{1});
+    end
+    needsTwo = ~isempty(spec.faultyWeight) || any(ismember({'spike','drift'},requested));
+    if cfg.K < 2 && needsTwo
+        error('core:InvalidSpec','faultyWeight, spike and drift need K >= 2.');
     end
     scenarios = requested;
     if any(ismember({'spike','drift'},requested))   % clean first, for pairing
@@ -96,7 +116,7 @@ function out = run_batch(spec)
                     case {'spike','drift'}
                         metrics = summarize_runs(clean{m},res,deadline_ms,[]);
                     case 'demand'
-                        metrics = summarize_runs(res,[],deadline_ms,stepIndexOf(c));
+                        metrics = summarize_runs(res,[],deadline_ms,cfg.radio.stepIndex);
                     otherwise
                         metrics = summarize_runs(res,[],deadline_ms,[]);
                 end
@@ -111,17 +131,17 @@ function out = run_batch(spec)
     rows = vertcat(rows{:});
     summary = struct2table(vertcat(summary{:}),'AsArray',true);
     out = struct('rows',rows,'summary',summary,'files',{cell(0,1)});
-    if isempty(spec.outDir)
+    if isempty(outDir)
         return
     end
 
-    if ~exist(spec.outDir,'dir')
-        mkdir(spec.outDir);
+    if ~isfolder(outDir)
+        mkdir(outDir);
     end
     faults = vertcat(emptyFaults(),faults{:});
     failures = vertcat(failures{:});
     names = {'runs.csv';'summary.csv';'failures.csv';'faults.csv';'runs.mat'};
-    out.files = fullfile(char(spec.outDir),names);
+    out.files = fullfile(outDir,names);
     writetable(rows,out.files{1});
     writetable(summary,out.files{2});
     writetable(failures,out.files{3});
@@ -141,6 +161,15 @@ function spec = withDefaults(spec)
     end
 end
 
+function outDir = checkOutDir(value)
+    isText = (ischar(value) && (isrow(value) || isempty(value))) ...
+        || (isstring(value) && isscalar(value) && ~ismissing(value));
+    if ~isText || isfile(value)
+        error('core:InvalidOutDir','outDir must be a folder name or empty.');
+    end
+    outDir = char(value);
+end
+
 function cfg = withScenario(cfg,setting)
     cfg.radio.scenario = setting;
 end
@@ -157,14 +186,6 @@ function [setting,fault] = scenarioSetup(scenario,T,load)
             fault = struct('kind','drift','xapp',2,'start',start,'rate',2/T);
         case 'demand'
             setting = 'step';
-    end
-end
-
-function t = stepIndexOf(cfg)
-% The step at which make_trace changes the demand.
-    t = floor(cfg.T/2) + 1;
-    if isfield(cfg.radio,'stepIndex')
-        t = cfg.radio.stepIndex;
     end
 end
 

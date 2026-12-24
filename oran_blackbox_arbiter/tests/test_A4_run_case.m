@@ -11,6 +11,10 @@ testFaultAndOptions();
 testReplayPrev();
 testStopped();
 testUnavailable();
+testNoLicense();
+testInvalidOptions();
+testMissingFields();
+testInfeasibleConfig();
 disp('test_A4_run_case passed')
 end
 
@@ -92,7 +96,17 @@ ref = run_case(cfg,'kkt',trace,w,u0,[],struct());
 assert(isequal(res.X,ref.X) && ~isequal(res.X(:,1),u0))
 assert(~any(res.rows.fallback) && all(res.rows.exitflag==0))
 assert(isequal(res.tieIncomplete,true(3,1)))
-assert(numel(res.log)==3 && contains(res.log{1},'tie'))
+assert(numel(res.log)==3 && all(contains(res.log, ...
+    'solver stopped early (exitflag 0)')))
+assert(~any(contains(res.log,'tie')))
+% The solver's own message is passed on when there is one.
+h = @(U,w,v,c) edited(edited(solve_kkt(U,w,v,c),'exitflag',0), ...
+    'info',struct('message','iteration limit'));
+res = run_case(cfg,h,trace,w,u0,[],struct());
+assert(strcmp(res.log{1},'step 1: solver stopped early (exitflag 0): iteration limit'))
+h = @(U,w,v,c) edited(edited(solve_kkt(U,w,v,c),'exitflag',0),'info',struct());
+res = run_case(cfg,h,trace,w,u0,[],struct());
+assert(strcmp(res.log{1},'step 1: solver stopped early (exitflag 0)'))
 end
 
 function testOvershoot()
@@ -185,6 +199,57 @@ for name = {'lp','qp'}
 end
 res = run_case(cfg,'kkt',trace,w,u0,[],struct());
 assert(strcmp(res.status,'ok') && height(res.rows)==2)
+end
+
+function testNoLicense()
+[cfg,w,u0,trace] = setup(1,2);
+folder = tempname;
+mkdir(folder);
+file = fopen(fullfile(folder,'license.m'),'w');
+fprintf(file,'function ok = license(varargin)\nok = 0;\nend\n');
+fclose(file);
+old = path;
+state = warning('off','MATLAB:dispatcher:nameConflict');
+restore = onCleanup(@() restoreState(old,state,folder));
+addpath(folder);
+for name = {'lp','qp'}
+    res = run_case(cfg,name{1},trace,w,u0,[],struct());
+    assert(strcmp(res.status,'unavailable') && height(res.rows)==0)
+end
+res = run_case(cfg,'kkt',trace,w,u0,[],struct());
+assert(strcmp(res.status,'ok'))
+end
+
+function restoreState(old,state,folder)
+path(old);
+warning(state);
+rmdir(folder,'s');
+end
+
+function testInvalidOptions()
+[cfg,w,u0,trace] = setup(1,3);
+bad = {struct('replayprev',repmat(u0,1,3)), struct('replayPrev',repmat(u0,1,2)), ...
+    struct('replayPrev',repmat(u0,1,4)), struct('replayPrev',u0.')};
+for i = 1:numel(bad)
+    assertError(@() run_case(cfg,'kkt',trace,w,u0,[],bad{i}),'core:InvalidOptions')
+end
+end
+
+function testMissingFields()
+[cfg,w,u0,trace] = setup(1,2);
+for field = {'action','exitflag','feasible','runtime_ms'}
+    h = @(U,w,v,c) rmfield(solve_kkt(U,w,v,c),field{1});
+    res = run_case(cfg,h,trace,w,u0,[],struct());
+    assert(strcmp(res.status,'ok') && all(res.rows.fallback))
+    assert(all(res.rows.exitflag==-99) && isequal(res.X,[u0 u0]))
+    assert(numel(res.log)==2 && contains(res.log{1},field{1}))
+end
+end
+
+function testInfeasibleConfig()
+[cfg,w,u0,trace] = setup(1,2);
+cfg.Ptot_W = 9;
+assertError(@() run_case(cfg,'kkt',trace,w,u0,[],struct()),'core:InfeasibleConfig')
 end
 
 function names = methodNames()

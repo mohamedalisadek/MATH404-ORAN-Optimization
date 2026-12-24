@@ -7,7 +7,9 @@ function s = summarize_runs(clean,fault,deadline_ms,stepIndex)
 %   describe the fault run if given, otherwise the clean run. responseSteps
 %   counts the steps from stepIndex (the demand change, [] if none) until the
 %   action stays within .05 of its mean over the last 20% of the run; NaN if
-%   it never does. Metrics over no steps are NaN.
+%   it never does. missedFraction counts a step without a runtime (its solver
+%   threw) as missed; the runtime percentiles ignore it. Metrics over no
+%   steps are NaN.
 
     res = clean;
     if ~isempty(fault)
@@ -35,7 +37,7 @@ function s = summarize_runs(clean,fault,deadline_ms,stepIndex)
     if n > 0
         fallbackCount = sum(res.rows.fallback);
         nanCount = sum(isnan(res.kpi{:,:}),'all');
-        missedFraction = mean(runtime > deadline_ms);
+        missedFraction = mean(runtime > deadline_ms | isnan(runtime));
     end
     energy = res.rows.energy_J;
     bits = res.kpi.bitsPerJ.*energy;    % per-step bits, so the ratio is of totals

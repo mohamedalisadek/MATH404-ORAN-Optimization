@@ -46,7 +46,62 @@ assertError(@() build_constraints([.6;.4;.1;.45],cfg),'core:InfeasibleAction') %
 assertError(@() build_constraints([-.1;.4;.55;.45],cfg),'core:InfeasibleAction')
 assertError(@() build_constraints([NaN;.4;.55;.45],cfg),'core:InfeasibleAction')
 assertError(@() build_constraints([.6;.4],cfg),'core:InfeasibleAction')
+testGuideValues();
+testValidation();
+testThreeCells();
+testNonfinite();
+testNaNResidual();
 disp('test_A1_config passed')
+end
+
+function testGuideValues()
+cfg = reference_case();
+assert(cfg.dt_s==.1 && cfg.tol==1e-8 && isequal(cfg.enableMILP,false))
+assert(cfg.radio.B_Hz==1e6 && cfg.radio.N0_W_Hz==1e-15)
+assert(cfg.radio.P0_W==50 && cfg.radio.slope==2)
+end
+
+function testValidation()
+[cfg,~,~,v] = reference_case();
+edits = {'Pmax_W',5;'Pmax_W',4;'dp_W',-1;'ds',-.1;'sMin',[-.1;.2];'sMin',.15; ...
+    'sMin',[.1;.1;.1]};
+for i = 1:size(edits,1)
+    bad = cfg; bad.(edits{i,1}) = edits{i,2};
+    assertError(@() build_constraints(v,bad),'core:InfeasibleConfig')
+end
+[~,w2] = default_config(1,2,1);
+assert(norm(w2-[.40;.35]/.75,inf)<1e-12)
+end
+
+function testThreeCells()
+[cfg,~,u] = default_config(3,3,1);
+con = build_constraints(u,cfg);
+assert(norm(con.ub-[repmat([1;.88],3,1);repmat([.90;.80],3,1)],inf)<1e-10)
+assert(norm(con.lb(1:6)-repmat([.12;0],3,1),inf)<1e-10)     % power step 12/25
+x = u; x(3:4) = [.8;.6];                % only cell 2 exceeds its power budget
+[ok,violation] = check_action(x,con,cfg.tol);
+assert(~ok && abs(violation-.2)<1e-12)
+assert(isequal(find(con.Aineq*x>con.bineq+cfg.tol),2))
+assertError(@() build_constraints(x,cfg),'core:InfeasibleAction')
+end
+
+function testNonfinite()
+[cfg,~,~,v] = reference_case();
+for name = {'Pmin_W','Pmax_W','Ptot_W','dp_W','ds','sMin'}
+    for value = [NaN Inf -Inf]
+        bad = cfg; bad.(name{1})(end) = value;
+        assertError(@() build_constraints(v,bad),'core:InfeasibleConfig')
+    end
+end
+end
+
+function testNaNResidual()
+[cfg,~,~,v] = reference_case();
+for name = {'lb','ub','Aineq','bineq'}
+    con = cfg.con; con.(name{1})(1) = NaN;
+    [ok,violation] = check_action(v,con,cfg.tol);
+    assert(~ok && violation==Inf,name{1})
+end
 end
 
 function assertError(fn,id)
