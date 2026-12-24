@@ -8,7 +8,7 @@
 
 **Tech Stack:** MATLAB; Optimization Toolbox (`linprog`, `quadprog`) for LP and QP only.
 
-**Spec:** `knowledge_base/MATH404_A_System_Experiments.md`, with `MATH404_00_Integration.md` and `MATH404_Project_Design.md`. The core follows the guides on main as of commit 275ebb2 (pure QP). The smoothing sweep is an added, removable experiment requested by Member A on 24 Dec 2026; it uses the original QP from `MATH404_Project_Design.md`.
+**Spec:** `knowledge_base/MATH404_A_System_Experiments.md`, with `MATH404_00_Integration.md` and `MATH404_Project_Design.md`. Follow the guides on main as of commit 275ebb2: pure QP, no smoothing penalty and no smoothing sweep. The design record is historical where it describes smoothing.
 
 ## Global Constraints
 
@@ -16,11 +16,10 @@
 - Edit only A's files: `main.m`, `core/`, `tests/reference_case.m`, `tests/test_A.m`, `tests/test_integration.m`, `tests/test_A*_*.m`, `results/A/`, and the report. Do not edit `lp/`, `qp/`, `radio/`.
 - Action layout: `q=M*N`, `d=2q`, powers then shares, each cell-major. Solver values are normalized; convert to watts once, just before `evaluate_radio`.
 - Limits: 5 to 30 W per slice, 40 W per cell, share floors 0.15 and 0.20, steps of 12 W and 0.35 share, `dt_s=0.1`, `tol=1e-8`, `enableMILP=false`.
-- Core QP is pure: no smoothing. The smoothing experiment uses `sum_k w_k*||x-a_k||^2 + rho*||x-u_prev||^2`. `cfg.rho` is an optional field, absent from `default_config` and `reference_case`; absent means 0. Fixture results: `rho=0` gives `[.57;.35;.595;.335]`, cost `.25135`; `rho=.2` gives `[.575;43/120;.5875;17/48]`, cost `.2544583333333333`.
+- Pure QP only. No `rho` anywhere in Member A's code or outputs. Fixture: action `[.57;.35;.595;.335]`, cost `.25135`.
 - Commits carry the repository user's name only: no `Co-Authored-By` or other attribution lines.
-- C's `solve_qp` and `solve_kkt` ignore `cfg.rho`. Always reach them through `core/solve_smoothed.m` (Task 3).
 - Tests: each task has its own zero-argument `tests/test_A<N>_<name>.m`, runnable alone. `tests/test_A.m` calls every one that exists by name.
-- Test command (`TEST <name>` below), run from the project root: `matlab -batch "addpath('core','lp','qp','radio','tests'); <name>"`.
+- Test command (`TEST <name>` below), run from the project root: `matlab -batch "addpath('core','lp','qp','radio','tests'); <name>"`. Run independent test files as separate MATLAB processes at the same time. Keep each test file under about a minute. Never run anything else during a timing measurement.
 - Never pass channel, demand or fault labels to a solver. Never reseed inside a solver. No base-workspace dependencies.
 - Every failure stays in the output. Mock records can never be exported.
 
@@ -28,28 +27,11 @@
 
 | # | Blocker | Who resolves it | Blocks | Meanwhile |
 |---|---|---|---|---|
-| 1 | Optimization Toolbox is absent on A's PC (R2026a) | A installs it, or a teammate with it runs the final batch | Real LP and QP rows, Task 7 | Tasks 1 to 6 using KKT and baselines |
+| 1 | Closed: Optimization Toolbox installed; `test_B`, `test_C`, `test_D` pass on R2026a on A's PC | - | - | - |
 | 2 | Closed: B's LP is on main | - | - | - |
-| 3 | Main's guides exclude a smoothing sweep; A wants one | A agrees it with the team | Whether the sweep goes in the final report | Core never depends on it |
-| 4 | B tested on R2024b, C and D on R2026a | Team picks one version and timing PC | Final timings | Functional work |
+| 3 | Closed: no smoothing sweep, as the guide says | - | - | - |
+| 4 | Closed: use R2026a on A's PC for all runs and timings | - | - | - |
 | 5 | Rubric and slides not yet checked | Team | Final report scope | Everything else |
-
-## Smoothing sweep range
-
-**Sweep `rho` over {0, 0.1, 0.2, 0.5, 1, 2, 5}.** The first six are the design record's values; 5 is added.
-
-With no limit binding, `x_t = (b_t + rho*x_{t-1})/(1+rho)`: an exponential filter that keeps `beta = rho/(1+rho)` of the old action. Steps to complete 95% of a change are `ceil(log(.05)/log(beta))`. A simulation of the closed loop with this plan's proposals gave the same counts.
-
-| rho | 0 | 0.1 | 0.2 | 0.5 | 1 | 2 | 5 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Old action kept | 0% | 9% | 17% | 33% | 50% | 67% | 83% |
-| Steps to 95% | 1 | 2 | 2 | 3 | 5 | 8 | 17 |
-| Time at 0.1 s | 0.1 s | 0.2 s | 0.2 s | 0.3 s | 0.5 s | 0.8 s | 1.7 s |
-| Simulated spike peak (L1) | .347 | .347 | .347 | .347 | .347 | .266 | .171 |
-
-- **Upper end:** near-real-time RIC loops run at 10 ms to 1 s. Settling within 1 s (10 steps) needs `rho <= 2.86`, so 2 is the largest swept value inside it. 5 is deliberately outside, to show the cost of too much smoothing.
-- **Why 5 is needed:** in the simulated case the budgets already cap the spike, so its peak does not fall until `rho` is above 1. A sweep ending at 2 would show little benefit.
-- **Expect a trade-off, not a win:** smoothing lowers the peak but spreads the spike over time. Total deviation rose from .347 to 1.024 between `rho=0` and 5. Report peak and mean deviation together.
 
 ## Review Focus
 
@@ -139,16 +121,13 @@ Add a drift test (`rate=.01`, `start=5`, `t=9` adds .05) and a K=15 test (size d
 - [ ] **Step 4:** Rerun, then run `TEST test_A`. Expected: both pass.
 - [ ] **Step 5:** Commit `Add xApp proposals and fault injection`.
 
-### Task 3: Baselines, smoothed QP and independent validation
+### Task 3: Baselines and independent validation
 
-**Files:** Create `core/run_baseline.m`, `core/solve_smoothed.m`, `core/check_action.m`, `tests/test_A3_solvers.m`
+**Files:** Create `core/run_baseline.m`, `core/check_action.m`, `tests/test_A3_solvers.m`
 
 **Interfaces**
-- Consumes: C's `project_blocks(b,con,tol)`, `solve_qp`, `solve_kkt`
+- Consumes: C's `project_blocks(b,con,tol)`; `solve_kkt` in the test
 - Produces: `sol = run_baseline(name,U_prop,w,u_prev,cfg)` with `name` `priority|average` and the shared `sol` fields; `[ok,maxViolation] = check_action(x,con,tol)`
-- Produces: `sol = solve_smoothed(base,U_prop,w,u_prev,cfg)` with `base` `qp|kkt`; solves the original QP at `cfg.rho`
-
-`solve_smoothed` leaves C's code unchanged. For `rho>0` it calls C's solver with the previous action as an extra proposal: proposals `[U_prop u_prev]`, weights `[w;rho]/(1+rho)`, `cfg.K=K+1`, `cfg.rho=0`. That has the same minimizer, with cost divided by `1+rho`, so multiply `objective` by `1+rho`. Record `info.rho`, and time the whole call. For `rho=0` call C's solver directly. A negative or nonfinite `rho` raises `core:InvalidRho`. A failed solve passes through with its NaN action.
 
 - [ ] **Step 1: Write failing tests**
 
@@ -164,28 +143,12 @@ assert(~check_action([.4;.2;.5+1e-7;.5],cfg.con,cfg.tol))   % radio would throw
 assert(~check_action([NaN;.2;.5;.3],cfg.con,cfg.tol))
 ```
 
-Also assert that tied highest weights select the first tied column. For smoothing:
-
-```matlab
-cs = cfg; cs.rho = .2; s = solve_smoothed('kkt',U,w,v,cs);
-assert(norm(s.action-[.575;43/120;.5875;17/48],inf)<1e-6)
-assert(abs(s.objective-.2544583333333333)<1e-6)
-s0 = solve_smoothed('kkt',U,w,v,cfg);          % no rho field: pure QP
-assert(norm(s0.action-[.57;.35;.595;.335],inf)<1e-6 && abs(s0.objective-.25135)<1e-6)
-for r = [.1 .2 .5 1 2 5]                       % direct projection from the design record
-    cr = cfg; cr.rho = r; s = solve_smoothed('kkt',U,w,v,cr);
-    x = project_blocks((U*w+r*v)/(1+r),cfg.con,cfg.tol);
-    J = sum((x-U).^2,1)*w + r*sum((x-v).^2);
-    assert(norm(s.action-x,inf)<1e-6 && abs(s.objective-J)<1e-6)
-end
-```
-
-Repeat the loop on 20 seeded random M=3 cases so budgets bind. If `quadprog` exists, also compare `'qp'` with `'kkt'` to 1e-6; otherwise print `INCOMPLETE: quadprog missing`.
+Also assert that tied highest weights select the first tied column.
 
 - [ ] **Step 2:** Run `TEST test_A3_solvers`. Expected: fails, `run_baseline` undefined.
 - [ ] **Step 3:** Implement. `maxViolation = max([0; lb-x; x-ub; Aineq*x-bineq])`, or `Inf` for nonfinite `x`.
 - [ ] **Step 4:** Rerun, then run `TEST test_A`. Expected: both pass.
-- [ ] **Step 5:** Commit `Add baselines, smoothed QP and action checks`.
+- [ ] **Step 5:** Commit `Add projected baselines and action checks`.
 
 ### Task 4: Single-case runner and integration test
 
@@ -195,7 +158,6 @@ Repeat the loop on 20 seeded random M=3 cases so budgets bind. If `quadprog` exi
 - `method`: a name (`priority|average|lp|qp|kkt`) or a function handle with the solver signature
 - `opts`: `seed`, `scenario`, `run_id`, `mock` (default false), `replayPrev` (d×T; when given, bounds use these actions, for one-step sensitivity)
 - `res`: `rows` (T-row table), `X` (d×T executed), `U` (d×K×T given to the solver), `log` (failure messages), `mock`, `status` (`ok|stopped|unavailable`), `loop_ms` (T×1)
-- `qp` and `kkt` go through `solve_smoothed`. `res.rho` holds the value used, NaN for `priority`, `average` and `lp`. `rows` keeps the guide's schema, without `rho`.
 - `res.tieIncomplete` (T×1 logical): B may return a feasible action with exitflag 0 when tie-breaking stops. If `check_action` passes, execute it, set this flag and log it; it is not a fallback.
 
 `rows` columns, in order: `run_id, seed, scenario, method, t, faultyWeight, exitflag, fallback, runtime_ms, maxViolation, Jabs, Jsq, movement, served_bps_total, energy_J, allocatedMean`. `Jabs` and `Jsq` are weighted disagreements of the executed action over all proposals in `U`. `movement` is the L1 distance from the previous action.
@@ -203,17 +165,16 @@ Repeat the loop on 20 seeded random M=3 cases so budgets bind. If `quadprog` exi
 On an exception, nonfinite action or failed check: log it, reuse the previous action if feasible, set `fallback=true`, and keep the solver's exitflag (`-99` for an exception). If the previous action is infeasible, return `status='stopped'`. If `linprog` or `quadprog` is missing, return `status='unavailable'` with no rows.
 
 - [ ] **Step 1: Write failing tests**
-  - `testTenSteps`: `kkt`, `priority` and `average` with M=1 and M=3, T=10; all `status=='ok'`, `max(rows.maxViolation)<=1e-8`, no fallbacks.
+  - `testTenSteps`: all five methods with M=1 and M=3, T=10; all `status=='ok'`, `max(rows.maxViolation)<=1e-8`, no fallbacks.
   - `testForcedFailure`: a handle that throws at its 3rd call; exactly one `fallback`, `exitflag==-99` there, `X(:,3)==X(:,2)`, and T rows returned.
   - `testTieIncomplete`: a handle returning a feasible action with exitflag 0; it is executed, `fallback` is false and `tieIncomplete` is true.
   - `testOvershoot`: a handle returning share sum `1+1e-7`; falls back without an error.
   - `testMethodOrder`: run methods forward then reversed with one seed; all columns equal except `runtime_ms`.
-  - `testSmoothing`: `kkt`, M=1, constant proposals, limits not binding; the remaining distance to the final action shrinks by `rho/(1+rho)` each step for `rho` .5 and 2 (tolerance 1e-6).
-  - `testUnavailable`: skip if `linprog` exists; otherwise `lp` returns `unavailable` and `height(rows)==0`.
+  - `testUnavailable`: temporarily remove the folder of `which('linprog')` from the path (restore with `onCleanup`); `lp` returns `unavailable` and `height(rows)==0`.
 - [ ] **Step 2:** Run `TEST test_A4_run_case`. Expected: fails, `run_case` undefined.
 - [ ] **Step 3:** Implement the loop in the order given in the guide's Track 1 snippet.
 - [ ] **Step 4:** Create `test_integration.m` from the code in `MATH404_00_Integration.md`, with one change: if the toolbox is missing, run the KKT and radio checks, then print `INCOMPLETE: LP and QP not run`.
-- [ ] **Step 5:** Run both tests. Expected: `test_A` passes. `test_integration` passes, or prints INCOMPLETE while blocker 1 is open.
+- [ ] **Step 5:** Run both tests. Expected: `test_A` passes. `test_integration` passes with no INCOMPLETE line.
 - [ ] **Step 6:** Commit `Add single-case runner and integration test`.
 
 ### Task 5: Batch runner and summary
@@ -221,7 +182,7 @@ On an exception, nonfinite action or failed check: log it, reuse the previous ac
 **Files:** Create `core/run_batch.m`, `core/summarize_runs.m`, `tests/test_A5_batch.m`
 
 **Interfaces, produces:**
-- `out = run_batch(spec)`; `spec` has `M, K, T, seeds, methods, scenarios, rhos, faultyWeight, outDir`; `out` has `rows`, `summary`, `files`
+- `out = run_batch(spec)`; `spec` has `M, K, T, seeds, methods, scenarios, faultyWeight, outDir`; `out` has `rows`, `summary`, `files`
 - `s = summarize_runs(clean,fault,deadline_ms)`; `clean` and `fault` are `res` structs (`fault` may be `[]`); returns `meanDeviation, peakDeviation, TV, medianMs, p95Ms, p99Ms, missedFraction, loopMedianMs, fallbackCount, nanCount, bitsPerJ, responseSteps`
 
 | Scenario | D's trace setting | Fault |
@@ -233,7 +194,6 @@ On an exception, nonfinite action or failed check: log it, reuse the previous ac
 
 - `meanDeviation = sum(abs(Xf-Xc),'all')/(T*d)`. `TV = sum(abs(diff(X,1,2)),'all')/((T-1)*d)`, NaN when T=1.
 - `peakDeviation = max(sum(abs(Xf-Xc),1))/d`, the worst single step.
-- `rhos` defaults to 0. When it has any other value, the batch is a smoothing experiment: write its rows to `rho_sweep.csv` with a `rho` column added, not to `runs.csv`. It applies to `qp` and `kkt` only; other methods run once. Clean and fault runs are paired at the same `rho`.
 - `bitsPerJ` = total served bits / total energy, never a mean of ratios.
 - `responseSteps` = steps after the demand change until the action stays within .05 (max norm) of its mean over the last 20% of the run; NaN if never.
 - `deadline_ms=100` (the control interval). Call each solver once, untimed, per problem size.
@@ -241,7 +201,6 @@ On an exception, nonfinite action or failed check: log it, reuse the previous ac
 
 - [ ] **Step 1: Write failing tests**
   - `testMetrics`: T=2, d=4, `Xc=zeros(4,2)`, `Xf=[zeros(4,1) .4*ones(4,1)]`; `meanDeviation==.2`, `peakDeviation==.4`, `TV` of `Xf` `==.4`; T=1 gives NaN `TV`.
-  - `testRhoSweep`: `rhos=[0 .5 2]` with `kkt` and `average`; `kkt` has three `rho` groups, `average` one, and `kkt` `TV` falls as `rho` rises in the `demand` scenario.
   - `testPaired`: clean and spike runs have identical `U` before the spike, and identical traces.
   - `testMockBlocked`: any `mock=true` result raises `core:MockExport` and creates no file.
   - `testZeroDemand`: `cfg.radio.baseDemand_bps=zeros(q,1)` finishes with `nanCount>0`.
@@ -255,25 +214,23 @@ On an exception, nonfinite action or failed check: log it, reuse the previous ac
 
 **Files:** Create `main.m`, `results/A/plot_A.m`, `tests/test_A6_main.m`
 
-**Interfaces, produces:** `main(mode,withRhoSweep)` with `mode` `single|pilot|full`, default `single`, and `withRhoSweep` default true. `plot_A(folder)` redraws figures from saved CSVs only.
+**Interfaces, produces:** `main(mode)` with `mode` `single|pilot|full`, default `single`. `plot_A(folder)` redraws figures from saved CSVs only.
 
 | Mode | Settings |
 |---|---|
 | `single` | Fixture, all available methods, prints the comparison table |
-| `pilot` | M 1 and 3, K=3, T=100, 3 seeds, all scenarios, `rho` 0 and .2; prints projected time for `full`. The `rho` .2 part is a separate batch in `pilot/rho/` |
-| `full` | Base: M 1 and 3, K=3, T=1000, 30 seeds, all scenarios, pure QP. Rho sweep (own batch and folder; skipped by `main('full',false)`): same grid, `kkt`, `rho` {0 .1 .2 .5 1 2 5}. Weight sweep: M=1, K=3, spike, weights .1 .3 .49 .5 .51 .7. Scaling: M 1 and 3, K 3 5 10 15, clean, T=100, 5 seeds |
+| `pilot` | M 1 and 3, K=3, T=100, 3 seeds, all scenarios; prints projected time for `full` |
+| `full` | Base: M 1 and 3, K=3, T=1000, 30 seeds, all scenarios. Weight sweep: M=1, K=3, spike, weights .1 .3 .49 .5 .51 .7. Scaling: M 1 and 3, K 3 5 10 15, clean, T=100, 5 seeds |
 
-`full` varies one factor at a time. The rho sweep uses `kkt` because it solves the same problem as `quadprog` about 15 times faster by C's timings; Task 3 checks that they agree. The base grid is 240,000 steps per method. At B's and C's reported medians (LP about 14 ms, QP about 3 ms) that is roughly 70 minutes of compute; use the pilot's figure to decide.
+`full` varies one factor at a time. The base grid is 240,000 steps per method. At B's and C's reported medians (LP about 14 ms, QP about 3 ms) that is roughly 70 minutes of compute; use the pilot's figure to decide.
 
 - [ ] **Step 1:** Write a failing test: `main('single')`, called from a different current folder, returns without error and writes `results/A/single/summary.csv`.
 - [ ] **Step 2:** Run `TEST test_A6_main`. Expected: fails, `main` undefined.
-- [ ] **Step 3:** Implement `main` with paths from `fileparts(mfilename('fullpath'))`, and `plot_A` with three figures: rho trade-off (peak deviation, TV and `responseSteps` against `rho`, 10-step line); runtime by problem size (median, p95, p99, 100 ms line) and method comparison (deviation, TV, served traffic, bits/J). Force a white background; D's figure came out dark under the desktop theme. Label QP and KKT as one objective.
-- [ ] **Step 4:** Run `matlab -batch "main('pilot')"`. Expected: `results/A/pilot/` holds the CSVs, MAT and all three PNGs.
+- [ ] **Step 3:** Implement `main` with paths from `fileparts(mfilename('fullpath'))`, and `plot_A` with two figures: runtime by problem size (median, p95, p99, 100 ms line) and method comparison (mean and peak deviation, TV, `responseSteps`, served traffic, bits/J). Force a white background; D's figure came out dark under the desktop theme. Label QP and KKT as one objective.
+- [ ] **Step 4:** Run `matlab -batch "main('pilot')"`. Expected: `results/A/pilot/` holds the CSVs, MAT and both PNGs.
 - [ ] **Step 5:** Commit `Add one-command entry point and figures`.
 
 ### Task 7: Full run, report and handoff
-
-Needs blockers 1 and 4 closed, and a decision on 3.
 
 **Files:** Create `results/A/full/*`, `results/A/test_log.txt`, `knowledge_base/reports/A.md`; modify the status lines in `README.md` and `knowledge_base/README.md`
 
@@ -288,7 +245,7 @@ Needs blockers 1 and 4 closed, and a decision on 3.
 
 | Goal | Metric | Pass |
 |---|---|---|
-| Correct integration | Fixture error, all five methods | Action ≤ 1e-6; LP cost .72; QP cost .25135 at `rho=0`, .2544583 at `rho=.2` |
+| Correct integration | Fixture error, all five methods | Action ≤ 1e-6; LP cost .72; QP cost .25135 |
 | Correct units | Radio check on `[15;10;.5;.3]` | 10 J and 12,000 bits/J |
 | Feasible actions | Max violation, every executed step | ≤ 1e-8 |
 | QP and KKT agree | Largest action difference | ≤ 1e-6 |
@@ -296,7 +253,7 @@ Needs blockers 1 and 4 closed, and a decision on 3.
 | Reproducible | Rerun or reordered methods, same seed | Identical except timing |
 | Fair comparison | Traces and clean proposals across methods | Identical |
 | Robustness measured | Deviation at all six faulty weights | Reported for every method |
-| Smoothing sweep | TV, peak and mean deviation, `responseSteps` | All seven `rho` values reported; NaN counted |
+| Smoothness and response measured | TV, peak and mean deviation, `responseSteps` | Reported for every method; NaN counted |
 | Runtime measured | Median, p95, p99, fraction over 100 ms | Solver and full loop, one PC |
 | Scale | Planned cases completed | M {1,3} × K {3,5,10,15}; actual counts stated |
 | Real data only | Mock rows in exports | 0 |
