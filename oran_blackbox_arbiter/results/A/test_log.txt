@@ -1,0 +1,65 @@
+test_A1_config passed
+test_A2_proposals passed
+test_A3_solvers passed
+test_A4_run_case passed
+test_A5_batch passed
+      method      p_slice1    p_slice2    s_slice1    s_slice2     cost       Jabs        Jsq      runtimeMedian_ms    maxViolation    served_bps_total    energy_J    bitsPerJ
+    __________    ________    ________    ________    ________    _______    _______    _______    ________________    ____________    ________________    ________    ________
+
+    "priority"          1        0.2          0.8         0.2       0.519       0.92      0.519        0.09445              0              1.2e+06              13      9230.8 
+    "average"     0.53333        0.4      0.56667     0.36667       0.257    0.89333      0.257         0.0743              0              1.2e+06          11.667       10286 
+    "lp"              0.4        0.2          0.5         0.3        0.72       0.72      0.313         9.0198              0              1.2e+06              10       12000 
+    "qp"             0.57       0.35        0.595       0.335     0.25135     0.8655    0.25135         2.2734              0              1.2e+06            11.6       10345 
+    "kkt"            0.57       0.35        0.595       0.335     0.25135     0.8655    0.25135        0.07025              0              1.2e+06            11.6       10345 
+
+Actions are normalized. cost is each solver's own objective: Jabs for lp, Jsq for the others.
+test_A6_main passed
+test_A ran: test_A1_config, test_A2_proposals, test_A3_solvers, test_A4_run_case, test_A5_batch, test_A6_main
+test_A not present yet: (none)
+=== Member B LP tests (MATLAB 26.1.0.3203278 (R2026a)) ===
+[PASS] 1. Fixture: action [.4 .2 .5 .3], cost .72, sol contract.
+[PASS] 2. Binding budget: share loss .15.
+[PASS] 3. Tie rule: previous action first, then coordinate order.
+[PASS] 4. 100/100 grid problems match exhaustive search (51 had cost ties, worst error 5.0e-08).
+[PASS] 5. 80/80 random 1- and 3-cell problems optimal (gap 2.7e-15, violation 1.1e-16, cost giveback 1.0e-08).
+[PASS] 6. No shift below 0.5, tie at 0.5, capture above 0.5.
+[PASS] 7. Three cells keep their own limits.
+[PASS] 8. 60 closed-loop steps stayed feasible (worst violation 0.0e+00).
+[PASS] 9. 17 malformed inputs rejected by name, 2 infeasible cases reported.
+ALL 9 MEMBER B TEST GROUPS PASSED.
+=== Member C Pure-QP + Analytical KKT Verification (MATLAB 26.1.0.3203278 (R2026a)) ===
+[PASS] 1. All 7 deterministic corner/block cases & tied lifted certificate passed.
+[PASS] 2. Reference fixture (x=[.57;.35;.595;.335], J=.25135), uniform-mean, legacy rho/tol & zero-theta equality passed.
+[PASS] 3. 80/80 random multi-cell cases passed (seed 20261223): max|QP-KKT|=1.865e-09, max|dJ|=2.465e-11, maxKKT=1.114e-13, maxOrigKKT=1.114e-13.
+          Expanded original G*x<=c check (15 cases): max|xOrig-xKKT|=3.492e-10.
+          Runtime ms (KKT med=0.152 p95=0.300 max=4.813 | quadprog med=2.036 p95=10.174 max=25.946).
+[PASS] 4. All contract, malformed-input, and infeasibility tests passed.
+ALL MEMBER C TESTS PASSED (8 corner/fixture + 80 random cases).
+[PASS] 1. One-cell hand calculation and idle share.
+[PASS] 2. Zero demand, zero shares, zero denominators.
+[PASS] 3. Cross-cell partial, full and zero overlap.
+[PASS] 4. Three active cells, interference monotonicity and demand step.
+[PASS] 5. Seed replay, method-order determinism and RNG isolation.
+[PASS] 6. Light load with idle share and congested service.
+[PASS] 7. Malformed physical inputs and aggregate budget rejected.
+ALL 7 D TEST GROUPS PASSED (MATLAB 26.1.0.3203278 (R2026a)).
+Core one-cell integration passed
+----------------------------------------------------------------------
+MATLAB Version: 26.1.0.3203278 (R2026a)
+Operating System: Microsoft Windows 11 Home Version 10.0 (Build 26300)
+Java Version: Java is not loaded
+----------------------------------------------------------------------
+MATLAB                                                Version 26.1        (R2026a)
+Simulink                                              Version 26.1        (R2026a)
+5G Toolbox                                            Version 26.1        (R2026a)
+Antenna Toolbox                                       Version 26.1        (R2026a)
+Audio Toolbox                                         Version 26.1        (R2026a)
+Communications Toolbox                                Version 26.1        (R2026a)
+Curve Fitting Toolbox                                 Version 26.1        (R2026a)
+DSP System Toolbox                                    Version 26.1        (R2026a)
+Optimization Toolbox                                  Version 26.1        (R2026a)
+Signal Processing Toolbox                             Version 26.1        (R2026a)
+WLAN Toolbox                                          Version 26.1        (R2026a)
+Wireless Network Toolbox                              Version 26.1        (R2026a)
+Wireless Testbench                                    Version 26.1        (R2026a)
+tests exit 0
