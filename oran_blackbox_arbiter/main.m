@@ -1,4 +1,4 @@
-function jobs = main(mode,part)
+function jobs = main(mode,part,folder)
 % MAIN  Run Member A's experiments with one command.
 %   Run it from the oran_blackbox_arbiter folder: another main.m may be on
 %   the MATLAB path.
@@ -9,10 +9,13 @@ function jobs = main(mode,part)
 %   main('full') runs base1, base3, light1, light3, weights and scaling in
 %   that order, then draws the figures of results/A/full. main('full',part)
 %   runs one of those alone and does not plot, so untimed parts can run as
-%   separate MATLAB processes. The timings of 'scaling' are the ones to
-%   publish: run it with nothing else running.
+%   separate MATLAB processes; main('full','plot') draws the figures
+%   afterwards. Nothing is drawn while a run is missing or was made with other
+%   settings (core:IncompleteResults). The timings of 'scaling' are the ones
+%   to publish: run it with nothing else running.
+%   main('full',part,folder) uses folder instead of results/A/full.
 %   jobs = main('jobs') only returns the list of runs of 'full'.
-%   Errors main:UnknownMode and main:UnknownPart.
+%   Errors main:UnknownMode, main:UnknownPart and core:IncompleteResults.
 
     if nargin < 1
         mode = 'single';
@@ -22,9 +25,10 @@ function jobs = main(mode,part)
     end
     parts = unique({fullJobs().part},'stable');
     if nargin > 1
-        if ~strcmp(mode,'full') || ~any(strcmp(part,parts))
+        known = [parts, {'plot'}];
+        if ~strcmp(mode,'full') || ~any(strcmp(part,known))
             error('main:UnknownPart', ...
-                'A part is one of %s, and only for mode ''full''.',strjoin(parts,', '));
+                'A part is one of %s, and only for mode ''full''.',strjoin(known,', '));
         end
         parts = {char(part)};
     end
@@ -46,14 +50,18 @@ function jobs = main(mode,part)
         case 'pilot'
             runPilot(fullfile(results,'pilot'));
         case 'full'
+            if nargin < 3
+                folder = fullfile(results,'full');
+            end
             list = fullJobs();
             for p = 1:numel(parts)
                 for job = list(strcmp({list.part},parts{p}))
-                    runJob(job,fullfile(results,'full'));
+                    runJob(job,folder);
                 end
             end
-            if nargin < 2
-                plot_A(fullfile(results,'full'));
+            if nargin < 2 || strcmp(part,'plot')
+                checkResults(list,folder);
+                plot_A(folder);
             end
     end
 end
@@ -110,8 +118,11 @@ end
 
 function job = makeJob(part,folder,M,K,T,seeds,scenarios,load,weight)
 % One run_batch call: one problem size, load and faulty weight ([] = default).
+% Only the weight sweep adds the single-step runs: at weight .5 the closed loop
+% mixes sensitivity with the memory of the LP's tie rule.
     job = struct('part',part,'folder',folder,'M',M,'K',K,'T',T,'seeds',seeds, ...
-        'scenarios',{scenarios},'load',load,'weight',weight);
+        'scenarios',{scenarios},'load',load,'weight',weight, ...
+        'stepSensitivity',strcmp(part,'weights'));
 end
 
 function jobs = fullJobs()
@@ -133,19 +144,23 @@ function jobs = fullJobs()
         for K = [3 5 10 15]
             jobs(end+1) = makeJob('scaling', ...
                 fullfile('scaling',sprintf('M%dK%d',M,K)), ...
-                M,K,100,1:5,{'clean'},'congestion',[]); %#ok<AGROW>
+                M,K,1000,1:3,{'clean'},'congestion',[]); %#ok<AGROW>
         end
     end
 end
 
 function n = stepCount(job)
 % Controller steps of one job, per method. run_batch adds the clean run that
-% spike and drift are compared with.
+% spike and drift are compared with, and with stepSensitivity one more run each.
     scenarios = job.scenarios;
     if any(ismember({'spike','drift'},scenarios))
         scenarios = union(scenarios,{'clean'});
     end
-    n = job.T*numel(job.seeds)*numel(scenarios);
+    nRuns = numel(scenarios);
+    if job.stepSensitivity
+        nRuns = nRuns + nnz(ismember({'spike','drift'},scenarios));
+    end
+    n = job.T*numel(job.seeds)*nRuns;
 end
 
 function out = runJob(job,folder)
@@ -153,14 +168,68 @@ function out = runJob(job,folder)
         job.folder,job.M,job.K,job.T,numel(job.seeds),job.load);
     spec = struct('M',job.M,'K',job.K,'T',job.T,'seeds',job.seeds, ...
         'methods',{methodNames()},'scenarios',{job.scenarios},'load',job.load, ...
-        'faultyWeight',job.weight,'outDir',fullfile(folder,job.folder));
+        'faultyWeight',job.weight,'stepSensitivity',job.stepSensitivity, ...
+        'outDir',fullfile(folder,job.folder));
     out = run_batch(spec);
     printFailures(out);
-    % failures.csv also logs the paired clean runs that out leaves out.
+    % failures.csv also logs the paired clean and single-step runs that out
+    % leaves out.
     logged = height(readtable(out.files{endsWith(out.files,'failures.csv')}, ...
         'Delimiter',',','TextType','string'));
     if logged > 0
-        fprintf('  %d messages in failures.csv (paired clean runs included)\n',logged);
+        fprintf(['  %d messages in failures.csv (paired clean and single-step runs ' ...
+            'included)\n'],logged);
+    end
+end
+
+function checkResults(jobs,folder)
+% Every job must have left a summary.csv with exactly its cases and settings.
+    bad = strings(0,1);
+    for job = jobs
+        problem = summaryProblem(job,fullfile(folder,job.folder,'summary.csv'));
+        if problem ~= ""
+            bad(end+1) = job.folder + ": " + problem; %#ok<AGROW>
+        end
+    end
+    if ~isempty(bad)
+        error('core:IncompleteResults','Run these again before plotting %s:\n%s', ...
+            folder,strjoin(bad,newline));
+    end
+end
+
+function problem = summaryProblem(job,file)
+% What is wrong with the summary of one job, "" when nothing is.
+    problem = "";
+    if ~isfile(file)
+        problem = "no summary.csv";
+        return
+    end
+    t = readtable(file,'TextType','string','Delimiter',',');
+    needed = {'M','K','T','faultyWeight','seed','scenario','load','method', ...
+        'stepDeviation','cleanFallbackCount','incompleteCount'};
+    if ~all(ismember(needed,t.Properties.VariableNames))
+        problem = "columns missing, written by an older version";
+        return
+    end
+
+    expected = string(job.seeds(:)) + " " + string(job.scenarios);
+    expected = expected(:) + " " + string(methodNames());
+    found = string(t.seed) + " " + t.scenario + " " + t.method;
+    if ~isequal(sort(found),sort(expected(:)))
+        problem = "other seeds, scenarios or methods than expected";
+        return
+    end
+
+    [~,w] = default_config(job.M,job.K,job.T);
+    weight = w(2);      % xApp 2 is the faulted one
+    if ~isempty(job.weight)
+        weight = job.weight;
+    end
+    load = repmat(string(job.load),height(t),1);
+    load(t.scenario == "demand") = "step";
+    if any(t.M ~= job.M | t.K ~= job.K | t.T ~= job.T | t.load ~= load ...
+            | abs(t.faultyWeight - weight) > 1e-9)
+        problem = "other M, K, T, load or faulty weight than expected";
     end
 end
 

@@ -12,6 +12,7 @@ testFullGrid();
 path(oldPath);
 addpath(root,fullfile(root,'core'),fullfile(root,'results','A'));
 testPlot(fullfile(root,'lp'),fullfile(root,'qp'),fullfile(root,'radio'));
+testFullPlot();
 disp('test_A6_main passed')
 end
 
@@ -82,8 +83,11 @@ end
 
 j = jobs(strcmp(parts,'scaling'));
 assert(isequal(sortrows([[j.M].' [j.K].']),[1 3;1 5;1 10;1 15;3 3;3 5;3 10;3 15]))
-assert(all(arrayfun(@(x) x.T == 100 && isequal(x.seeds,1:5) ...
+assert(all(arrayfun(@(x) x.T == 1000 && isequal(x.seeds,1:3) ...
     && isequal(x.scenarios,{'clean'}) && strcmp(x.load,'congestion'),j)))
+
+% Only the weight sweep adds the single-step runs.
+assert(isequal([jobs.stepSensitivity],strcmp(parts,'weights')))
 end
 
 function testPlot(varargin)
@@ -109,6 +113,7 @@ spec.load = 'light';
 spec.outDir = fullfile(folder,'light','M1K3');
 light = writeBatch(spec);
 assert(all(light.load == "light"))
+assert(contains(out.subtitles{2},"T = 8 steps, 2 seeds") && contains(out.subtitles{2},"1/T"))
 
 % A response that differs needs its panel although light has no demand runs.
 changed = base;
@@ -129,6 +134,11 @@ for scenario = ["clean","spike"]   % one such case in each scenario
     base.status(find(in & base.method == "kkt",1)) = "stopped";
 end
 % A seed that never settles also needs the response panel.
+% Fallbacks of a paired clean run and solves stopped early are named as well.
+spike = base.scenario == "spike" & base.method == "priority";
+base.cleanFallbackCount(find(spike,1)) = 2;
+base.incompleteCount(find(spike,1,'last')) = 1;
+base.stepDeviation(base.scenario == "spike" & ~lp) = .01;
 never = find(base.scenario == "demand" & base.method == "average",1);
 base.responseSteps(never) = NaN;
 writetable(base,fullfile(folder,'base','M1K3','summary.csv'));
@@ -156,6 +166,15 @@ fallbackText = [ ...
 stoppedText = ["1 case stopped (left out; congestion clean)", ...
     "2 cases stopped (left out; congestion clean 1, congestion spike 1)", ...
     "4 cases stopped (left out; light spike 2, congestion spike 2)"];
+for i = 2:3     % the scaling rows are clean runs
+    assert(contains(out.notes{i},"in the paired clean run of") ...
+        && contains(out.notes{i},"stopped early in"),out.notes{i})
+end
+assert(contains(out.notes{2},"priority: 2 fallback steps in the paired clean run of 1 case " + ...
+    "(kept in the means; congestion spike), 1 solve stopped early in 1 case " + ...
+    "(kept in the means; congestion spike)"),out.notes{2})
+assert(contains(out.subtitles{3},"T = 8 steps, 2 seeds") && contains(out.subtitles{3},"1/T"))
+assert(contains(out.subtitles{3},"Single step:"))
 for i = 1:numel(out.files)
     note = string(out.notes{i});
     assert(contains(note,"lp:") && contains(note,"unavailable"),note)
@@ -167,6 +186,70 @@ for i = 1:numel(out.files)
 end
 
 assertError(@() plot_A(fullfile(folder,'nothing')),'plot_A:NoData')
+end
+
+function testFullPlot()
+% Doctored summaries of every job: main draws them only when all are complete.
+folder = tempname;
+remove = onCleanup(@() rmdir(folder,'s'));
+jobs = main('jobs');
+spec = struct('M',1,'K',3,'T',2,'seeds',1,'methods',{{'kkt'}}, ...
+    'scenarios',{{'clean'}},'outDir','');
+template = run_batch(spec).summary;
+for job = jobs
+    writeCopy(jobSummary(job,template),folder,job.folder);
+end
+file = @(i) fullfile(folder,jobs(i).folder,'summary.csv');
+
+t = jobSummary(jobs(1),template);
+writetable(t(2:end,:),file(1));                     % a case is missing
+t = jobSummary(jobs(2),template);
+writetable(t([1 1:end],:),file(2));                 % a case is there twice
+changes = {3,'load',"congestion"; 4,'M',1; 5,'faultyWeight',.35; 6,'T',50; 7,'K',5};
+for c = 1:size(changes,1)
+    [i,name,value] = changes{c,:};
+    t = jobSummary(jobs(i),template);
+    t.(name)(:) = value;
+    writetable(t,file(i));
+end
+delete(file(8));
+writetable(removevars(jobSummary(jobs(9),template),'stepDeviation'),file(9));  % old format
+try
+    main('full','plot',folder);
+    error('test_A6_main:NoError','Expected core:IncompleteResults.')
+catch err
+    assert(strcmp(err.identifier,'core:IncompleteResults'),err.message)
+end
+for i = 1:numel(jobs)
+    assert(contains(err.message,jobs(i).folder + ":") == (i <= 9),err.message)
+end
+assert(isempty(dir(fullfile(folder,'*.png'))))
+
+for i = 1:9
+    writetable(jobSummary(jobs(i),template),file(i));
+end
+main('full','plot',folder);
+assert(numel(dir(fullfile(folder,'*.png'))) == 4)
+end
+
+function t = jobSummary(job,template)
+% The summary.csv a job would leave, with the metrics of one template row.
+names = ["priority","average","lp","qp","kkt"];
+[s,c,m] = ndgrid(1:numel(job.seeds),1:numel(job.scenarios),1:numel(names));
+t = template(ones(numel(s),1),:);
+t.seed = reshape(job.seeds(s),[],1);
+t.scenario = reshape(string(job.scenarios(c)),[],1);
+t.method = reshape(names(m),[],1);
+t.load(:) = job.load;
+t.load(t.scenario == "demand") = "step";
+t.M(:) = job.M;
+t.K(:) = job.K;
+t.T(:) = job.T;
+[~,w] = default_config(job.M,job.K,job.T);
+t.faultyWeight(:) = w(2);
+if ~isempty(job.weight)
+    t.faultyWeight(:) = job.weight;
+end
 end
 
 function summary = writeBatch(spec)

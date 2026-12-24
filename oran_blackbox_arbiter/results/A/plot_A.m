@@ -10,18 +10,21 @@ function out = plot_A(folder)
 %                          size, light and congestion side by side (demand
 %                          with congestion), from the other folders than
 %                          'scaling' and 'weights';
-%     weights.png          deviation against faulty weight, from 'weights'.
+%     weights.png          deviation against faulty weight, from 'weights', in
+%                          closed loop and from the clean run's history.
 %   A figure without data is not drawn. Points are means over seeds (of the
 %   per-seed mean over scenarios), whiskers the smallest and largest seed.
 %   Cases whose status is not 'ok' are left out of the means; every figure
-%   names them, the fallbacks and the missing values, or says there are none.
-%   out.files lists the PNGs, out.notes and out.used hold, in the same order,
-%   that note and the summary rows that entered the means of each figure.
+%   names them, the fallbacks (also those of the paired clean runs), the solves
+%   that stopped early and the missing values, or says there are none.
+%   out.files lists the PNGs; out.notes, out.used and out.subtitles hold, in
+%   the same order, that note, the summary rows that entered the means and the
+%   whole text under the title of each figure.
 %   out.timingSource is 'scaling' or 'other'.
 %   Error plot_A:NoData when there is no batch summary.csv.
 
     [data,group] = readSummaries(folder);
-    figures = cell(0,3);    % file, note, rows used
+    figures = cell(0,4);    % file, note, rows used, subtitle
 
     timingSource = 'scaling';
     timing = data(group == "scaling",:);
@@ -32,29 +35,31 @@ function out = plot_A(folder)
             timing = data;
         end
     end
-    [figures{end+1,1:3}] = runtimeFigure(timing,timingSource,folder);
+    [figures{end+1,1:4}] = runtimeFigure(timing,timingSource,folder);
 
     base = data(group == "base",:);
     sizes = unique(base(:,{'M','K'}),'rows');
     for i = 1:height(sizes)
         t = base(base.M == sizes.M(i) & base.K == sizes.K(i),:);
-        [figures{end+1,1:3}] = comparisonFigure(t,folder);
+        [figures{end+1,1:4}] = comparisonFigure(t,folder);
     end
     weights = data(group == "weights" & data.scenario == "spike",:);
     if ~isempty(weights)
-        [figures{end+1,1:3}] = weightsFigure(weights,folder);
+        [figures{end+1,1:4}] = weightsFigure(weights,folder);
     end
     out = struct('files',{figures(:,1)},'notes',{figures(:,2)}, ...
-        'used',{figures(:,3)},'timingSource',timingSource);
+        'used',{figures(:,3)},'subtitles',{figures(:,4)}, ...
+        'timingSource',timingSource);
 end
 
 function [data,group] = readSummaries(folder)
 % All batch summaries below folder; group is 'base', 'scaling' or 'weights',
 % taken from the folder names.
     found = dir(fullfile(folder,'**','summary.csv'));
-    needed = {'M','K','faultyWeight','seed','scenario','method','meanDeviation', ...
+    needed = {'M','K','T','faultyWeight','seed','scenario','method','meanDeviation', ...
         'peakDeviation','TV','medianMs','p95Ms','p99Ms','bitsPerJ', ...
-        'responseSteps','servedMean_bps','load','status','fallbackCount'};
+        'responseSteps','servedMean_bps','load','status','fallbackCount', ...
+        'stepDeviation','cleanFallbackCount','incompleteCount'};
     tables = cell(numel(found),1);
     groups = cell(numel(found),1);
     for i = 1:numel(found)
@@ -145,7 +150,7 @@ function file = saveFigure(fig,folder,name)
     close(fig);
 end
 
-function [file,note,used] = runtimeFigure(t,source,folder)
+function [file,note,used,subheading] = runtimeFigure(t,source,folder)
     styles = methodStyles();
     used = t(t.status == "ok",:);
     note = failureNote(t,{'medianMs',[];'p95Ms',[];'p99Ms',[]});
@@ -163,8 +168,9 @@ function [file,note,used] = runtimeFigure(t,source,folder)
     if ~strcmp(source,'scaling') && any(used.load == "light") && any(used.load ~= "light")
         subheading(end+1) = "Points pool both loads (light and congestion, with its demand runs).";
     end
+    subheading = strjoin([subheading; wrapText(note)],newline);
     [fig,layout] = newFigure(3,numel(Ms),max(900,560*numel(Ms)),1000, ...
-        "Solver time per control step by problem size",[subheading; wrapText(note)]);
+        "Solver time per control step by problem size",subheading);
     metrics = {'medianMs','Median';'p95Ms','95th percentile';'p99Ms','99th percentile'};
     for r = 1:size(metrics,1)
         for M = Ms
@@ -201,7 +207,7 @@ function [file,note,used] = runtimeFigure(t,source,folder)
     file = saveFigure(fig,folder,'runtime.png');
 end
 
-function [file,note,used] = comparisonFigure(t,folder)
+function [file,note,used,subheading] = comparisonFigure(t,folder)
 % One problem size; one column per load, demand with congestion.
     styles = methodStyles();
     used = t(t.status == "ok",:);
@@ -239,12 +245,13 @@ function [file,note,used] = comparisonFigure(t,folder)
     end
     note = failureNote(t,checks);
 
-    subheading = [ ...
+    subheading = strjoin([ ...
         "Points: mean over seeds; whiskers: smallest to largest seed. Lower deviation and response are better."
+        runLengthText(t)
         "Total variation is how much the action moves per step; less movement can also mean ignoring a real change."
         "quadprog and KKT solve one QP objective, so their points should coincide."
         responseLine
-        wrapText(note)];
+        wrapText(note)],newline);
     [fig,layout] = newFigure(size(panels,1),numel(loads),max(1000,650*numel(loads)), ...
         280*size(panels,1)+260, ...
         sprintf("Method comparison, %s, K = %d",cellsText(t.M(1)),t.K(1)),subheading);
@@ -297,23 +304,28 @@ function [file,note,used] = comparisonFigure(t,folder)
     file = saveFigure(fig,folder,sprintf('comparison_M%dK%d.png',t.M(1),t.K(1)));
 end
 
-function [file,note,used] = weightsFigure(t,folder)
+function [file,note,used,subheading] = weightsFigure(t,folder)
     styles = methodStyles();
     used = t(t.status == "ok",:);
-    note = failureNote(t,{'meanDeviation',[];'peakDeviation',[]});
+    note = failureNote(t,{'meanDeviation',[];'stepDeviation',[];'peakDeviation',[]});
     weights = unique(t.faultyWeight).';
     loads = ["light","congestion"];
     loads = loads(ismember(loads,t.load));
-    subheading = [ ...
+    subheading = strjoin([ ...
         "Spike scenario. Points: mean over seeds; whiskers: smallest to largest seed."
-        "The weights are evenly spaced categories, not a linear axis; points sit side by side."
-        wrapText(note)];
-    [fig,layout] = newFigure(2,numel(loads),max(1000,650*numel(loads)),850, ...
+        runLengthText(t)
+        "Closed loop: a run goes on from its own past actions. " + ...
+        "Single step: each step starts from the clean run's previous action, so no fault is remembered."
+        "The weights are evenly spaced categories, not a linear axis; points sit side by side. Each row has its own y range."
+        wrapText(note)],newline);
+    [fig,layout] = newFigure(3,numel(loads),max(1000,650*numel(loads)),1150, ...
         sprintf("Deviation against the weight of the faulty xApp, %s, K = %s", ...
         strjoin(arrayfun(@cellsText,unique(t.M).'),' and '), ...
         strjoin(string(unique(t.K)),'/')),subheading);
-    panels = {'meanDeviation','Mean deviation';'peakDeviation','Peak deviation'};
-    for p = 1:2
+    panels = {'meanDeviation','Mean deviation, closed loop'
+        'stepDeviation','Mean deviation, single step'
+        'peakDeviation','Peak deviation, closed loop'};
+    for p = 1:size(panels,1)
         axesOfRow = gobjects(0);
         values = cell(0,1);
         for load = loads
@@ -336,7 +348,7 @@ function [file,note,used] = weightsFigure(t,folder)
             set(ax,'XTick',1:numel(weights),'XTickLabel',compose('%g',weights), ...
                 'XLim',[.5 numel(weights)+.5]);
             title(ax,sprintf('%s, %s load',panels{p,2},load),'Color','#191919');
-            if p == 2
+            if p == size(panels,1)
                 xlabel(ax,'weight of the faulty xApp');
             end
             axesOfRow(end+1) = ax; %#ok<AGROW>
@@ -346,6 +358,12 @@ function [file,note,used] = weightsFigure(t,folder)
     end
     addLegend(handles);
     file = saveFigure(fig,folder,'weights.png');
+end
+
+function text = runLengthText(t)
+    text = sprintf("T = %s steps, %s. Mean deviation of a one-step spike shrinks as 1/T " + ...
+        "once its effect has passed: compare spikes by peak deviation.",strjoin(string(unique(t.T)),'/'), ...
+        counted(numel(unique(t.seed)),"seed"));
 end
 
 function note = failureNote(t,checks)
@@ -367,6 +385,18 @@ function note = failureNote(t,checks)
             said(end+1) = sprintf('%s in %s (kept in the means; %s)', ...
                 counted(sum(rows.fallbackCount(fallback)),"fallback step"), ...
                 counted(sum(fallback),"case"),placesText(rows(fallback,:))); %#ok<AGROW>
+        end
+        cleanFallback = ok & rows.cleanFallbackCount > 0;
+        if any(cleanFallback)
+            said(end+1) = sprintf('%s in the paired clean run of %s (kept in the means; %s)', ...
+                counted(sum(rows.cleanFallbackCount(cleanFallback)),"fallback step"), ...
+                counted(sum(cleanFallback),"case"),placesText(rows(cleanFallback,:))); %#ok<AGROW>
+        end
+        incomplete = ok & rows.incompleteCount > 0;
+        if any(incomplete)
+            said(end+1) = sprintf('%s stopped early in %s (kept in the means; %s)', ...
+                counted(sum(rows.incompleteCount(incomplete)),"solve"), ...
+                counted(sum(incomplete),"case"),placesText(rows(incomplete,:))); %#ok<AGROW>
         end
         for c = 1:size(checks,1)
             [metric,scenarios] = checks{c,:};
