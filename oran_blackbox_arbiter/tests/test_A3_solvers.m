@@ -10,6 +10,14 @@ assert(norm(a.action-[8/15;.4;17/30;11/30],inf)<1e-6)
 k = solve_kkt(U,ones(3,1)/3,v,cfg);
 assert(norm(k.action-a.action,inf)<1e-6)
 
+% Infeasible targets are moved onto the limits by the projection.
+U2 = U; U2(:,1) = [1;1;.9;.9];
+p2 = run_baseline('priority',U2,w,v,cfg);
+assert(norm(p2.action-[.6;.6;.5;.5],inf)<1e-6)
+a2 = run_baseline('average',U2,w,v,cfg);
+assert(norm(a2.action-[8/15;2/3;.5;.5],inf)<1e-6)
+assert(check_action(p2.action,cfg.con,cfg.tol) && check_action(a2.action,cfg.con,cfg.tol))
+
 % Shared sol fields. The objective uses the supplied weights, not the mean.
 for s = [p a]
     assert(isempty(setxor(fieldnames(s),{'action';'objective';'runtime_ms'; ...
