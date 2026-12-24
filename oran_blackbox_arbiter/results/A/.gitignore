@@ -1,0 +1,5 @@
+single/
+pilot/
+full/**/runs.csv
+full/**/runs.mat
+full/**/faults.csv
