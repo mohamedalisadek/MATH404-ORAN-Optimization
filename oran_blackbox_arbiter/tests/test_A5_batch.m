@@ -10,6 +10,10 @@ testHiddenClean();
 testFiles();
 testDemand();
 testLoad();
+testLightSpike();
+testStepSensitivity();
+testQpKktDiff();
+testFailingSolver();
 testOutDir();
 testCellShapes();
 testInvalidSpec();
@@ -46,6 +50,10 @@ res.rows.energy_J = [1;1;1;7];
 res.kpi.bitsPerJ = [4;4;4;.5];                      % bits 4, 4, 4, 3.5
 res.kpi.demandSatisfaction = [.5;NaN;1;NaN];
 res.kpi.jain = nan(4,1);
+res.rows.maxViolation = [0;1e-9;-1;0];
+res.rows.Jabs = [1;2;3;6];
+res.rows.Jsq = [1;1;1;5];
+res.tieIncomplete = logical([1;0;1;0]);
 res.loop_ms = [11;12;13;100];
 s = summarize_runs(fakeRes(zeros(2,4)),res,100,[]);
 assert(s.medianMs==30 && s.p95Ms==200 && s.p99Ms==200)
@@ -53,6 +61,7 @@ assert(s.missedFraction==.5 && s.loopMedianMs==12.5)
 assert(s.fallbackCount==2 && s.nanCount==6)
 assert(abs(s.bitsPerJ-15.5/10)<1e-12)               % totals, not a mean of ratios
 assert(s.servedMean_bps==3 && s.demandSatisfaction==.75 && isnan(s.jain))
+assert(s.maxViolation==1e-9 && s.meanJabs==3 && s.meanJsq==2 && s.incompleteCount==2)
 % A step whose solver threw has no runtime and counts as missed.
 assert(summarize_runs(res,[],250,[]).missedFraction==.25)
 end
@@ -120,7 +129,7 @@ assert(numel(unique(out.rows.run_id))==numel(spec.seeds)*2*3)
 assert(all(ismember(out.rows.run_id,string({saved.cases.run_id}))))
 assert(isequal(out.summary.Properties.VariableNames, ...
     [{'run_id','M','K','T','faultyWeight','seed','scenario','load','method','status'}, ...
-    metricNames()]))
+    metricNames(),{'stepDeviation','qpKktMaxDiff','cleanFallbackCount'}]))
 r = out.summary;
 assert(all(r.M==1 & r.K==3 & r.T==spec.T & r.faultyWeight==.35 & r.status=="ok"))
 end
@@ -226,6 +235,110 @@ for bad = {'heavy',3}
     spec.load = bad{1};
     assertError(@() run_batch(spec),'core:UnknownLoad')
 end
+end
+
+function testLightSpike()
+% The load reaches a fault scenario: label, trace and deviation.
+spec = baseSpec();
+spec.seeds = 1;
+spec.methods = {'kkt'};
+spec.scenarios = {'spike'};
+congestion = run_batch(spec);
+spec.load = 'light';
+[light,saved,folder] = runSaved(spec);
+remove = onCleanup(@() rmdir(folder,'s'));
+[cfg,~,~] = default_config(1,3,spec.T);
+cfg.radio.scenario = 'light';
+assert(light.summary.load=="light")
+assert(isequal(saved.traces.trace,make_trace(cfg,1)))
+assert(isfinite(light.summary.meanDeviation))
+assert(abs(light.summary.meanDeviation-congestion.summary.meanDeviation)>1e-6)
+end
+
+function testStepSensitivity()
+% At weight .5 the LP optimum is a tie and the tie rule remembers the faulted
+% action; from the clean run's history only the faulted step itself deviates.
+spec = baseSpec();
+spec.T = 40;
+spec.seeds = 1;
+spec.methods = {'lp','kkt'};
+spec.scenarios = {'clean','spike','demand'};
+spec.faultyWeight = .5;
+off = run_batch(spec);
+assert(all(isnan(off.summary.stepDeviation)))
+spec.stepSensitivity = true;
+[on,saved,folder] = runSaved(spec);
+remove = onCleanup(@() rmdir(folder,'s'));
+lp = summaryRow(on,1,'spike','lp');
+kkt = summaryRow(on,1,'spike','kkt');
+assert(lp.stepDeviation>0 && lp.stepDeviation<.2*lp.meanDeviation)
+assert(kkt.meanDeviation>0 && abs(kkt.stepDeviation-kkt.meanDeviation)<1e-9)
+assert(all(isnan(on.summary.stepDeviation(on.summary.scenario~="spike"))))
+% The extra runs are not cases and change nothing else.
+assert(isequal(on.rows.run_id,off.rows.run_id) && isequal(on.rows.Jabs,off.rows.Jabs))
+assert(isequal(on.summary.meanDeviation(3:4),off.summary.meanDeviation(3:4)))
+assert(numel(saved.cases)==6)
+end
+
+function testQpKktDiff()
+spec = baseSpec();
+spec.methods = {'priority','qp','kkt'};
+spec.scenarios = {'spike'};
+[out,saved,folder] = runSaved(spec);
+remove = onCleanup(@() rmdir(folder,'s'));
+for seed = spec.seeds
+    gap = findCase(saved,seed,'spike','qp').X - findCase(saved,seed,'spike','kkt').X;
+    for method = {'qp','kkt'}
+        assert(summaryRow(out,seed,'spike',method{1}).qpKktMaxDiff==max(abs(gap),[],'all'))
+    end
+    assert(isnan(summaryRow(out,seed,'spike','priority').qpKktMaxDiff))
+end
+assert(max(out.summary.qpKktMaxDiff)<1e-5)
+% Without quadprog the qp case has no steps to compare.
+old = path;
+restore = onCleanup(@() path(old));
+while exist('quadprog','file'), rmpath(fileparts(which('quadprog'))); end
+assert(all(isnan(run_batch(spec).summary.qpKktMaxDiff)))
+spec.methods = {'priority','kkt'};
+assert(all(isnan(run_batch(spec).summary.qpKktMaxDiff)))
+end
+
+function testFailingSolver()
+% A stand-in for solve_kkt that counts its calls and always throws.
+stub = tempname;
+mkdir(stub);
+file = fopen(fullfile(stub,'solve_kkt.m'),'w');
+fprintf(file,['function sol = solve_kkt(varargin)\n' ...
+    'setappdata(0,''stubCalls'',getappdata(0,''stubCalls'')+1)\n' ...
+    'error(''stub:Fail'',''always fails'')\nend\n']);
+fclose(file);
+old = path;
+restore = onCleanup(@() removeStub(old,stub));
+addpath(stub);
+setappdata(0,'stubCalls',0)
+
+spec = baseSpec();
+spec.T = 60;
+spec.seeds = 1;
+spec.methods = {'kkt'};
+spec.scenarios = {'clean','spike'};
+spec.stepSensitivity = true;
+[out,~,folder] = runSaved(spec);
+remove = onCleanup(@() rmdir(folder,'s'));
+% 50 warm-up steps, then the clean, spike and single-step runs.
+assert(getappdata(0,'stubCalls')==50+3*60)
+assert(isequaln(out.summary.cleanFallbackCount,[NaN;60]))
+assert(isequal(out.summary.fallbackCount,[60;60]))
+failures = readtable(fullfile(folder,'failures.csv'),'TextType','string','Delimiter',',');
+assert(height(failures)==3*60 && numel(unique(failures.run_id))==3)
+extra = setdiff(failures.run_id,out.summary.run_id);
+assert(isequal(extra,out.summary.run_id(2)+"_step"))
+end
+
+function removeStub(oldPath,folder)
+path(oldPath);
+rmdir(folder,'s');
+rmappdata(0,'stubCalls');
 end
 
 function testOutDir()
@@ -381,7 +494,8 @@ end
 function names = metricNames()
 names = {'meanDeviation','peakDeviation','TV','medianMs','p95Ms','p99Ms', ...
     'missedFraction','loopMedianMs','fallbackCount','nanCount','bitsPerJ', ...
-    'responseSteps','servedMean_bps','demandSatisfaction','jain'};
+    'responseSteps','servedMean_bps','demandSatisfaction','jain', ...
+    'maxViolation','meanJabs','meanJsq','incompleteCount'};
 end
 
 function spec = baseSpec()
@@ -391,11 +505,13 @@ end
 
 function res = fakeRes(X)
 T = size(X,2);
-rows = table(zeros(T,1),false(T,1),ones(T,1),ones(T,1), ...
-    'VariableNames',{'runtime_ms','fallback','served_bps_total','energy_J'});
+rows = table(zeros(T,1),false(T,1),ones(T,1),ones(T,1),zeros(T,1),ones(T,1),ones(T,1), ...
+    'VariableNames',{'runtime_ms','fallback','served_bps_total','energy_J', ...
+    'maxViolation','Jabs','Jsq'});
 kpi = table(ones(T,1),ones(T,1),ones(T,1), ...
     'VariableNames',{'demandSatisfaction','bitsPerJ','jain'});
-res = struct('X',X,'rows',rows,'kpi',kpi,'loop_ms',ones(T,1));
+res = struct('X',X,'rows',rows,'kpi',kpi,'loop_ms',ones(T,1), ...
+    'tieIncomplete',false(T,1));
 end
 
 function [out,saved,folder] = runSaved(spec)

@@ -7,8 +7,9 @@ function out = run_batch(spec)
 %   the others splitting the rest equally; [] keeps the default weights),
 %   load (traffic of clean, spike and drift: 'congestion', the default, or
 %   'light'; demand always uses the 'step' trace), radio (fields merged into
-%   cfg.radio) and mock (marks every result as mock, which can never be
-%   exported: core:MockExport).
+%   cfg.radio), stepSensitivity (true adds the single-step runs below; default
+%   false) and mock (marks every result as mock, which can never be exported:
+%   core:MockExport).
 %
 %   spike and drift are paired with the clean run of the same seed and
 %   method, which is run even when 'clean' is not requested; it is then left
@@ -17,6 +18,22 @@ function out = run_batch(spec)
 %   load is 'step' for demand rows; run_id, which includes it, matches the
 %   rows), and out.files the files written to outDir (none when outDir is empty):
 %   runs.csv, summary.csv, failures.csv, faults.csv and runs.mat.
+%
+%   Next to the metrics of summarize_runs, out.summary holds
+%     stepDeviation       with stepSensitivity, the mean deviation of a spike
+%                         or drift case when every step starts from the clean
+%                         run's previous action, so that no faulted action is
+%                         remembered. NaN for other rows and when the clean
+%                         run stopped early. These extra runs are not cases;
+%                         only their failures are kept, with run_id *_step;
+%     qpKktMaxDiff        largest absolute action difference between the qp
+%                         and kkt cases of this seed and scenario, NaN when
+%                         one is missing or their lengths differ;
+%     cleanFallbackCount  for spike and drift, the fallbacks in the paired
+%                         clean run, otherwise NaN.
+%
+%   Each method first runs up to 50 untimed steps, as the first solves of a
+%   problem size are much slower than the rest.
 %   radio.stepIndex is the step of the demand change (default floor(T/2)+1);
 %   radio.scenario is not accepted, as scenario and load choose it. A
 %   faultyWeight, spike or drift needs K >= 2.
@@ -67,10 +84,11 @@ function out = run_batch(spec)
         scenarios = [{'clean'}, setdiff(requested,{'clean'},'stable')];
     end
 
-    % Warm up: one untimed solve per method before the first timed case.
+    % Warm up: untimed steps per method before the first timed case.
     warm = make_trace(withScenario(cfg,'congestion'),seeds(1));
+    warm = warm(1:min(50,cfg.T));
     for m = 1:numel(methodList)
-        run_case(cfg,methodList{m},warm(1),w,u0,[],struct());
+        run_case(cfg,methodList{m},warm,w,u0,[],struct());
     end
 
     nCases = numel(seeds)*numel(scenarios)*numel(methodList);
@@ -101,8 +119,7 @@ function out = run_batch(spec)
                     error('core:MockExport','Mock results can never be exported.');
                 end
 
-                failures{i} = table(repmat(string(run_id),numel(res.log),1), ...
-                    string(res.log(:)),'VariableNames',{'run_id','message'});
+                failures{i} = failureRecords(res,run_id);
                 cases{i} = struct('run_id',run_id,'seed',seed,'scenario',scenario, ...
                     'method',method,'status',res.status,'X',res.X,'U',res.U);
                 if strcmp(scenario,'clean')
@@ -112,18 +129,42 @@ function out = run_batch(spec)
                     continue
                 end
 
+                stepDeviation = NaN;
+                cleanFallbacks = NaN;
                 switch scenario
                     case {'spike','drift'}
                         metrics = summarize_runs(clean{m},res,deadline_ms,[]);
+                        cleanFallbacks = summarize_runs(clean{m},[],deadline_ms,[]).fallbackCount;
+                        if spec.stepSensitivity && strcmp(clean{m}.status,'ok')
+                            opts.run_id = [run_id '_step'];
+                            opts.replayPrev = [u0, clean{m}.X(:,1:end-1)];
+                            replayed = run_case(c,method,traceOf.(setting),w,u0,fault,opts);
+                            stepDeviation = summarize_runs( ...
+                                clean{m},replayed,deadline_ms,[]).meanDeviation;
+                            failures{i} = [failures{i}; failureRecords(replayed,opts.run_id)];
+                        end
                     case 'demand'
                         metrics = summarize_runs(res,[],deadline_ms,cfg.radio.stepIndex);
                     otherwise
                         metrics = summarize_runs(res,[],deadline_ms,[]);
                 end
+                metrics.stepDeviation = stepDeviation;
+                metrics.qpKktMaxDiff = NaN;     % set below, once both have run
+                metrics.cleanFallbackCount = cleanFallbacks;
                 summary{i} = summaryRow(cfg,w,run_id,seed,scenario,setting,method, ...
                     res.status,metrics);
                 rows{i} = res.rows;
                 faults{i} = faultRecords(res,fault,run_id);
+            end
+            if ismember(scenario,requested)
+                here = i-numel(methodList)+1:i;     % this seed and scenario
+                qp = here(strcmp(methodList,'qp'));
+                kkt = here(strcmp(methodList,'kkt'));
+                if ~isempty(qp) && ~isempty(kkt)
+                    difference = maxDifference(cases{qp}.X,cases{kkt}.X);
+                    summary{qp}.qpKktMaxDiff = difference;
+                    summary{kkt}.qpKktMaxDiff = difference;
+                end
             end
         end
     end
@@ -153,7 +194,7 @@ end
 
 function spec = withDefaults(spec)
     defaults = struct('faultyWeight',[],'load','congestion','radio',struct(), ...
-        'mock',false);
+        'stepSensitivity',false,'mock',false);
     for name = fieldnames(defaults).'
         if ~isfield(spec,name{1})
             spec.(name{1}) = defaults.(name{1});
@@ -200,6 +241,18 @@ function row = summaryRow(cfg,w,run_id,seed,scenario,setting,method,status,metri
     for name = fieldnames(metrics).'
         row.(name{1}) = metrics.(name{1});
     end
+end
+
+function value = maxDifference(A,B)
+    value = NaN;
+    if ~isempty(A) && isequal(size(A),size(B))
+        value = max(abs(A - B),[],'all');
+    end
+end
+
+function records = failureRecords(res,run_id)
+    records = table(repmat(string(run_id),numel(res.log),1), ...
+        string(res.log(:)),'VariableNames',{'run_id','message'});
 end
 
 function records = faultRecords(res,fault,run_id)

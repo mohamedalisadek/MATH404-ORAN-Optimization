@@ -8,8 +8,10 @@ function s = summarize_runs(clean,fault,deadline_ms,stepIndex)
 %   counts the steps from stepIndex (the demand change, [] if none) until the
 %   action stays within .05 of its mean over the last 20% of the run; NaN if
 %   it never does. missedFraction counts a step without a runtime (its solver
-%   threw) as missed; the runtime percentiles ignore it. Metrics over no
-%   steps are NaN.
+%   threw or its result lacked fields) as missed; the runtime percentiles
+%   ignore it. maxViolation is the largest over the steps, meanJabs and
+%   meanJsq are means over the steps, and incompleteCount counts the accepted
+%   solves that stopped early (exitflag 0). Metrics over no steps are NaN.
 
     res = clean;
     if ~isempty(fault)
@@ -34,10 +36,14 @@ function s = summarize_runs(clean,fault,deadline_ms,stepIndex)
     fallbackCount = NaN;
     nanCount = NaN;
     missedFraction = NaN;
+    maxViolation = NaN;
+    incompleteCount = NaN;
     if n > 0
         fallbackCount = sum(res.rows.fallback);
         nanCount = sum(isnan(res.kpi{:,:}),'all');
         missedFraction = mean(runtime > deadline_ms | isnan(runtime));
+        maxViolation = max(res.rows.maxViolation);
+        incompleteCount = sum(res.tieIncomplete);
     end
     energy = res.rows.energy_J;
     bits = res.kpi.bitsPerJ.*energy;    % per-step bits, so the ratio is of totals
@@ -51,7 +57,9 @@ function s = summarize_runs(clean,fault,deadline_ms,stepIndex)
         'responseSteps',responseSteps(X,stepIndex), ...
         'servedMean_bps',mean(res.rows.served_bps_total,'omitnan'), ...
         'demandSatisfaction',mean(res.kpi.demandSatisfaction,'omitnan'), ...
-        'jain',mean(res.kpi.jain,'omitnan'));
+        'jain',mean(res.kpi.jain,'omitnan'), ...
+        'maxViolation',maxViolation,'meanJabs',mean(res.rows.Jabs), ...
+        'meanJsq',mean(res.rows.Jsq),'incompleteCount',incompleteCount);
 end
 
 function steps = responseSteps(X,stepIndex)
