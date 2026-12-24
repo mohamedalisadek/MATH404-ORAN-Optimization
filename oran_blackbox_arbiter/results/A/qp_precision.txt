@@ -1,0 +1,6 @@
+seed 2: largest gap 1.48e-06 at step 243; largest cost gap 2.8e-11
+  against tight quadprog, dense Hessian: kkt 3.1e-09, solve_qp 1.5e-06
+  against tight quadprog, sparse Hessian: kkt 1.2e-07, solve_qp 1.4e-06
+seed 3: largest gap 1.5e-06 at step 142; largest cost gap 3e-11
+  against tight quadprog, dense Hessian: kkt 5.6e-09, solve_qp 1.5e-06
+  against tight quadprog, sparse Hessian: kkt 1.4e-07, solve_qp 1.4e-06
