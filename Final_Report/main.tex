@@ -1,0 +1,101 @@
+% MATH 404 final report. Compile: pdflatex, bibtex, pdflatex, pdflatex.
+\documentclass[11pt,a4paper]{report}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amsthm}
+\usepackage{newtxtext,newtxmath}
+\usepackage{bm}
+\usepackage{booktabs,tabularx,array,longtable}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{titlesec}
+\usepackage[section]{placeins}
+\usepackage{algorithm,algpseudocode}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{cite}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.16}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage[hidelinks]{hyperref}
+
+\linespread{1.08}
+\captionsetup{font=small,labelfont=bf}
+\setlist{itemsep=1pt,parsep=1pt,topsep=3pt}
+\titleformat{\chapter}{\Large\bfseries}{\chaptertitlename~\thechapter}{.8em}{}
+\titlespacing*{\chapter}{0pt}{-12pt}{14pt}
+\titlespacing*{\section}{0pt}{12pt plus 3pt}{5pt}
+\titlespacing*{\paragraph}{0pt}{7pt plus 2pt}{.8em}
+\renewcommand{\bibname}{References}
+\numberwithin{equation}{chapter}
+\newtheorem{theorem}{Theorem}[chapter]
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\newcommand{\abs}[1]{\lvert #1\rvert}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\F}{\mathcal{F}}
+\newcommand{\T}{^{\mathsf T}}
+\newcommand{\prev}{^{\mathrm{prev}}}
+\DeclareMathOperator{\clip}{clip}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\newcommand{\file}[1]{{\small\ttfamily #1}}
+\newcommand{\supply}[1]{\textbf{[TEAM TO SUPPLY: #1]}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\graphicspath{{figures/}}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+{\large University of Science and Technology\\ Zewail City\par}
+\vspace{1.2cm}
+{\large MATH 404: Linear and Nonlinear Programming\\ Course Project Report\par}
+\vspace{2.6cm}
+{\LARGE\bfseries Optimization-Based Conflict Resolution for Open RAN xApps:\\[4pt]
+A Comparative Study of Linear and Quadratic Programming\par}
+\vspace{2.6cm}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Role & Name & Student ID\\
+\midrule
+A, system and experiments & \supply{name} & \supply{ID}\\
+B, linear programming & Mohammed Ashraf & \supply{ID}\\
+C, quadratic programming & \supply{name} & \supply{ID}\\
+D, wireless model & \supply{name} & \supply{ID}\\
+\bottomrule
+\end{tabular}
+\vfill
+{\large Instructor: \supply{name}\par}
+\vspace{4pt}
+{\large Date: \supply{submission date}\par}
+\end{titlepage}
+
+\pagenumbering{roman}
+\input{chapters/abstract}
+{\small\tableofcontents}
+\clearpage
+\pagenumbering{arabic}
+
+\input{chapters/1_introduction}
+\input{chapters/2_system}
+\input{chapters/3_formulation}
+\input{chapters/4_theory}
+\input{chapters/5_methodology}
+\input{chapters/6_results}
+\input{chapters/7_limitations}
+\input{chapters/8_conclusion}
+
+\bibliographystyle{IEEEtran}
+{\small\bibliography{references}}
+
+\appendix
+\input{chapters/appendices}
+
+\end{document}

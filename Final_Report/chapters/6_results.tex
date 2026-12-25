@@ -1,0 +1,278 @@
+\chapter{Results and Discussion}
+\label{ch:results}
+
+\section{Mathematical and numerical verification}
+\label{sec:verification}
+
+\paragraph{Reference case by hand.} For the data in~\eqref{eq:fixture}, the weighted median of each coordinate minimizes $J_1$ when no budget binds. Sorting the four rows of $U$ and accumulating weights gives the medians $0.4$, $0.2$, $0.5$ and $0.3$. This action has a power total of $0.6\le1.2$ and a bandwidth total of $0.8\le1$, and it respects $l$ and $r$. It is therefore the LP optimum, with
+\begin{equation}
+J_1=0.40(0.6+0+0.3+0.1)+0.35(0.2)+0.25(0+0.6+0.1+0.3)=0.40+0.07+0.25=0.72 .
+\end{equation}
+For the QP, $b=(0.57,0.35,0.595,0.335)$ has totals $0.92$ and $0.93$ and also respects all limits, so $x^\star=b$. With $c=\sum_kw_k\norm{a_k}^2=0.688+0.147+0.330=1.165$ and $\norm b^2=0.91365$,
+\begin{equation}
+J_2=c-\norm b^2=0.25135 .
+\end{equation}
+The solvers return both actions and both values. In physical units the LP gives 15~W, 10~W, 50\% and 30\%, and the QP 19.25~W, 13.75~W, 59.5\% and 33.5\%.
+
+\paragraph{Reference case in the radio model.} For the LP action and the test gains $(10^{-10},3\times10^{-11})$, slice~1 receives $15\times10^{-10}=1.5\times10^{-9}$~W against a noise of $10^{-15}\times0.5\times10^6=5\times10^{-10}$~W. Its SINR is 3, and its capacity is $0.5\log_2 4=1$~Mbit/s. Slice~2 has an SINR of 1 and a capacity of 0.3~Mbit/s, of which it needs 0.2~Mbit/s. The cell draws $50+2\times25=100$~W, or 10~J per step, and delivers 120,000 bits: 12,000~bit/J. The Jain index is $9/13$. The code reproduces all of these values.
+
+Table~\ref{tab:verification} summarizes the tests of all modules. The references are independent of the tested code where possible: hand calculation, exhaustive search, a second solver, or a duality bound.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Verification of the modules. All listed checks passed.}
+\label{tab:verification}
+\begin{tabularx}{\linewidth}{@{}P{1.9cm}P{4.6cm}Lll@{}}
+\toprule
+Module & Cases & Checked quantity & Largest error & Limit\\
+\midrule
+LP & 100 grid problems, 51 with ties & Action, against exhaustive search & $5.0\times10^{-8}$ & $10^{-6}$\\
+LP & 80 random problems & Cost, against the dual bound & $2.7\times10^{-15}$ & $10^{-8}$\\
+LP & 17 invalid and 2 infeasible inputs & Error or failure status & none missed & \\
+QP and KKT & 80 random problems & Action, QP against KKT & $5.1\times10^{-12}$ & $10^{-6}$\\
+KKT & 80 random problems & All four KKT residuals & $1.1\times10^{-13}$ & $10^{-8}$\\
+QP and KKT & 15 problems, original five groups & Action, against KKT & $3.5\times10^{-10}$ & $10^{-6}$\\
+KKT (Python) & 88 problems & Action, against face enumeration & $3.3\times10^{-16}$ & $10^{-9}$\\
+Radio & 7 groups & Hand values, overlap, limits & within limits & $10^{-8}$\\
+Control loop & 2,820 runs & Constraint violation & $1.1\times10^{-14}$ & $10^{-8}$\\
+Control loop & 2,820 runs & Failed solves, fallbacks & 0 & 0\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{One precision problem and its correction.} In the full runs, QP and KKT were compared in 564 pairs. In 562 pairs the largest action difference stayed below $10^{-6}$. Two pairs, both with $M=3$ and $K=15$, reached $1.48\times10^{-6}$ and $1.50\times10^{-6}$. The cause was the termination tolerance of \file{quadprog}. Near the optimum an error $\Delta x$ changes the cost only by about $\norm{\Delta x}^2$, so a cost error of $5\times10^{-12}$ allows an action error of about $10^{-6}$. After the tolerance had been tightened from $10^{-12}$ to $10^{-14}$ and the Hessian passed as a dense matrix, both cases agreed within $5.6\times10^{-9}$. The scaling and weight-sweep parts were then repeated, and all 144 pairs met the target. The base and light parts were not repeated. Their 420 pairs had already met the target, with a largest difference of $7.7\times10^{-7}$.
+
+The independent re-run used MATLAB R2026a on a second computer. All test suites were also repeated in R2024b on a third computer and passed.
+
+\section{Robustness to faulty xApps}
+\label{sec:robustresults}
+
+\paragraph{Healthy xApps that agree.} Figure~\ref{fig:fixture} tests Theorem~\ref{thm:robust} directly. Two healthy xApps request the same feasible action. The third asks for a first power of 27.5~W instead of 15~W. The LP action does not move for any faulty weight up to one half and follows the fault completely above it. The QP moves in proportion to the faulty weight. When the healthy xApps differ slightly, the LP stays below the bound of the theorem. Close to $\alpha=0.5$ the bound becomes very loose: at $\alpha=0.49$ it is 1.02, more than the size of the fault itself.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=.92\linewidth]{fixture}
+\caption{Response to a fault in one coordinate for one step, $M=1$, $K=3$, normalized units. Left: healthy xApps agree. Right: they differ by $\pm0.02$. At $\alpha=0.5$ the LP result depends on the last action, here $x_0$. Single deterministic runs. Data: \file{results/B/fault\_sweep.csv}.}
+\label{fig:fixture}
+\end{figure}
+
+\paragraph{Healthy xApps that disagree.} In the closed-loop experiments the healthy xApps pursue different goals. Table~\ref{tab:faults} shows the response to faults of the energy xApp at its normal weight of 0.35.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Deviation from the clean run for faults of the energy xApp ($w=0.35$, $K=3$, $T=1000$, mean over 30 seeds). The last column gives the method with the smaller deviation, LP or QP, and the number of seeds in which this held.}
+\label{tab:faults}
+\begin{tabular}{@{}lllrrrl@{}}
+\toprule
+$M$ & Load & Fault, metric & Average & LP & QP & LP against QP\\
+\midrule
+1 & Congestion & Spike, $D_{\mathrm{peak}}$ & 0.0284 & 0.0388 & 0.0223 & QP, 30 of 30\\
+1 & Congestion & Drift, $D_{\mathrm{mean}}$ & 0.0126 & 0.0155 & 0.0100 & QP, 30 of 30\\
+3 & Congestion & Spike, $D_{\mathrm{peak}}$ & 0.0288 & 0.0394 & 0.0228 & QP, 30 of 30\\
+3 & Congestion & Drift, $D_{\mathrm{mean}}$ & 0.0126 & 0.0155 & 0.0100 & QP, 30 of 30\\
+1 & Light & Spike, $D_{\mathrm{peak}}$ & 0.1881 & 0.1681 & 0.1800 & LP, 30 of 30\\
+1 & Light & Drift, $D_{\mathrm{mean}}$ & 0.0657 & 0.0598 & 0.0653 & LP, 30 of 30\\
+3 & Light & Spike, $D_{\mathrm{peak}}$ & 0.1885 & 0.1678 & 0.1805 & LP, 30 of 30\\
+3 & Light & Drift, $D_{\mathrm{mean}}$ & 0.0657 & 0.0598 & 0.0653 & LP, 30 of 30\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Neither loss is more robust in general. The QP deviates less under congestion and the LP under light traffic, in every seed. The priority rule is not listed because its deviation is exactly zero here: it copies the throughput xApp and ignores the faulty one. It has no protection if the xApp it follows fails.
+
+The LP moves although the faulty weight is below one half. This does not contradict Theorem~\ref{thm:robust}, since the healthy xApps do not agree. Table~\ref{tab:step} shows one step under light traffic, computed without random variation. Before the fault, the low energy request makes the fairness request the weighted median. The spike moves the median to the throughput request. The LP thus changes from one healthy request to the other, as Proposition~\ref{prop:bracket} allows, and does not follow the faulty request. The shift is 0.168 per coordinate, the same as the measured mean in Table~\ref{tab:faults}. In three of the four coordinates the QP action ends outside the range of the healthy requests.
+
+\begin{table}[!htb]
+\centering\small
+\caption{One spike of the energy xApp under light traffic, $M=1$, nominal demand, settled state. ``Before'' and ``after'' refer to the step before the fault and the step of the fault.}
+\label{tab:step}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{Healthy requests} & Energy & \multicolumn{2}{c}{LP} & \multicolumn{2}{c}{QP}\\
+\cmidrule(lr){2-3}\cmidrule(lr){5-6}\cmidrule(l){7-8}
+Coordinate & Throughput & Fairness & before, after & before & after & before & after\\
+\midrule
+Power 1 & 0.600 & 0.362 & 0.140, 1 & 0.362 & 0.600 & 0.380 & 0.609\\
+Power 2 & 0.556 & 0.362 & 0.122, 1 & 0.362 & 0.556 & 0.356 & 0.591\\
+Share 1 & 0.520 & 0.373 & 0.240, 1 & 0.373 & 0.520 & 0.385 & 0.511\\
+Share 2 & 0.467 & 0.373 & 0.222, 1 & 0.373 & 0.467 & 0.358 & 0.489\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Under congestion there is less room to move. The QP already assigns the full band, so a larger request cannot raise the bandwidth total. The LP leaves part of the band free, and the fault fills it.
+
+\paragraph{Weight of the faulty xApp.} Figure~\ref{fig:weights} varies the weight. The LP is flat up to 0.49 and jumps between 0.5 and 0.51, to the same deviation as the priority rule when that rule follows the faulty xApp. The QP changes gradually. The LP curve below one half is flat but not zero, again because the healthy xApps disagree.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=.95\linewidth]{weights}
+\caption{Peak deviation after a one-step spike against the weight of the faulty xApp, $M=1$, $K=3$, $T=100$, mean over 10 seeds. The horizontal axis shows categories and is not to scale. Data: \file{results/A/full/weights}.}
+\label{fig:weights}
+\end{figure}
+
+\paragraph{Memory at exactly one half.} At $\alpha=0.5$ many actions have the same cost, and the tie rule keeps the one closest to the last action. After a spike the last action is the faulty one, so the effect can persist when the fault is over. Under congestion the closed-loop mean deviation of the LP is 0.0216, about 25 times its direct value of 0.00085. For the QP both values are 0.00075. Under light traffic the LP values are 0.0020 and 0.0017. This is the counterexample of Chapter~\ref{ch:theory} in a running system. It is a property of the tie rule and not of the loss alone.
+
+\section{Wireless performance}
+\label{sec:wireless}
+
+Table~\ref{tab:kpi} and Figure~\ref{fig:kpi} compare the methods without faults. No method optimizes these metrics, so the differences follow from the requests of the simulated xApps.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Wireless performance without faults ($K=3$, $T=1000$, mean over 30 seeds). ``Satisfied'' is served divided by offered demand. ``Assigned'' is the mean assigned bandwidth, from the report of Member~A, which gives it for congestion only.}
+\label{tab:kpi}
+\begin{tabular}{@{}lllrrrrrr@{}}
+\toprule
+Load & $M$ & Method & Served & Efficiency & Satisfied & Jain & Assigned & TV\\
+& & & (Mbit/s) & (kbit/J) & & index & & $(\times10^{-3})$\\
+\midrule
+Congestion & 1 & Priority & 1.839 & 14.15 & 0.410 & 0.890 & 1.00 & 5.5\\
+& & Average & 1.750 & 14.03 & 0.390 & 0.904 & 1.00 & 3.5\\
+& & LP & 1.682 & 13.25 & 0.375 & 0.923 & 0.90 & 2.8\\
+& & QP & 1.768 & 14.04 & 0.394 & 0.902 & 1.00 & 3.9\\
+\addlinespace
+Congestion & 3 & Priority & 5.029 & 12.90 & 0.373 & 0.899 & 1.00 & 5.5\\
+& & Average & 4.804 & 12.84 & 0.356 & 0.913 & 1.00 & 3.5\\
+& & LP & 4.585 & 12.03 & 0.340 & 0.932 & 0.90 & 2.8\\
+& & QP & 4.851 & 12.84 & 0.360 & 0.911 & 1.00 & 3.9\\
+\addlinespace
+Light & 1 & Priority & 0.375 & 2.93 & 1.000 & 0.900 & -- & 4.7\\
+& & Average & 0.375 & 3.55 & 1.000 & 0.900 & -- & 2.6\\
+& & LP & 0.375 & 3.53 & 1.000 & 0.900 & -- & 1.7\\
+& & QP & 0.375 & 3.51 & 1.000 & 0.900 & -- & 2.8\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{kpi}
+\caption{Congestion without faults, $K=3$, $T=1000$. Bars: mean over 30 seeds. Lines: smallest and largest seed. The axis of the Jain index starts at 0.8. Data: \file{results/A/full/base}.}
+\label{fig:kpi}
+\end{figure}
+
+Under congestion the LP serves 4.9\% (one cell) and 5.5\% (three cells) less traffic than the QP. It shares the traffic slightly more evenly and moves the controls less. It assigns only 90\% of the bandwidth. This figure can be derived. In both bandwidth coordinates the order of the requests is energy, fairness, throughput, so the fairness request is the weighted median. At nominal demand $L=(0.75,0.60)$ and $\bar L=0.675$, and the fairness xApp asks for $(0.7+0.3\cdot0.675)/2=0.451$ per slice, or 0.9025 in total. The LP grants this and stops, since $J_1$ gives no reward for assigning the rest. The QP averages in the larger throughput request, exceeds the budget and is projected back to exactly 1. The supplementary study in Section~\ref{sec:techniques} finds that most of the throughput gap comes from this unassigned bandwidth.
+
+The priority rule serves the most traffic because it follows the throughput xApp. It also moves the controls most, and it is the least efficient method under light traffic. In light traffic all methods serve the full demand and differ only in energy.
+
+During a drift under congestion, served traffic \emph{rises} for LP (from 1.682 to 1.734~Mbit/s) and QP (from 1.768 to 1.792~Mbit/s), because the faulty energy xApp asks for more power and bandwidth. This is an effect of the chosen fault and not a benefit of faults. With the real demand step, the methods rank in the same order by served traffic.
+
+\paragraph{Disagreement on a common scale.} $J_1$ and $J_2$ have different units and must not be compared with each other. Each can be evaluated for all methods, as in Table~\ref{tab:cross}. In every row the LP has the smallest $J_1$ and the QP the smallest $J_2$, as they should. The unweighted average is close to the QP because the weights are not far from equal.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Both disagreement measures for all methods, without faults (mean over steps and 30 seeds). Compare values within one row only.}
+\label{tab:cross}
+\begin{tabular}{@{}lllrrrr@{}}
+\toprule
+$M$ & Load & Measure & Priority & Average & LP & QP\\
+\midrule
+1 & Congestion & $J_1$ & 0.8482 & 0.8456 & \textbf{0.8126} & 0.8433\\
+1 & Congestion & $J_2$ & 0.2361 & 0.2316 & 0.2483 & \textbf{0.2313}\\
+1 & Light & $J_1$ & 0.6639 & 0.5421 & \textbf{0.5297} & 0.5422\\
+1 & Light & $J_2$ & 0.2191 & 0.1009 & 0.1013 & \textbf{0.1006}\\
+3 & Congestion & $J_1$ & 2.5448 & 2.5369 & \textbf{2.4378} & 2.5299\\
+3 & Congestion & $J_2$ & 0.7084 & 0.6949 & 0.7449 & \textbf{0.6938}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Computational performance}
+\label{sec:computation}
+
+Table~\ref{tab:runtime} and Figure~\ref{fig:runtime} show the time per decision, measured with nothing else running on the computer. All methods stay far below the 100~ms control interval. The LP is the slowest because it solves three linear programs per step, and its size grows with $K$. The QP and KKT times hardly depend on $K$, since the requests enter only through $b$. The KKT solver is about 10 to 14 times faster than \file{quadprog} for the same decision.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Time per decision in ms, pooled over 3 seeds with 1,000 steps each (Intel Core i5-10500H, MATLAB R2026a). ``Loop'' is the complete step including the radio model. No step exceeded 100~ms. Data: \file{results/verification/loop\_timing\_pooled.csv}.}
+\label{tab:runtime}
+\begin{tabular}{@{}rrrrrrrrrrr@{}}
+\toprule
+& & \multicolumn{3}{c}{LP solver} & \multicolumn{2}{c}{LP loop} & \multicolumn{2}{c}{QP solver} & \multicolumn{2}{c}{KKT solver}\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}\cmidrule(l){10-11}
+$M$ & $K$ & median & p95 & p99 & p99 & max & median & p99 & median & p99\\
+\midrule
+1 & 3 & 7.02 & 9.31 & 9.95 & 10.43 & 25.61 & 1.46 & 2.21 & 0.11 & 0.16\\
+1 & 5 & 7.58 & 8.72 & 10.60 & 11.16 & 28.44 & 1.51 & 2.26 & 0.11 & 0.19\\
+1 & 10 & 8.20 & 8.77 & 9.65 & 10.08 & 13.69 & 1.51 & 2.18 & 0.11 & 0.16\\
+1 & 15 & 8.86 & 9.66 & 10.79 & 11.26 & 17.14 & 1.48 & 2.00 & 0.11 & 0.17\\
+3 & 3 & 8.43 & 9.50 & 10.72 & 11.17 & 16.62 & 1.54 & 2.13 & 0.14 & 0.22\\
+3 & 5 & 9.27 & 10.17 & 11.11 & 11.60 & 14.48 & 1.59 & 2.14 & 0.14 & 0.19\\
+3 & 10 & 11.46 & 12.67 & 14.10 & 14.56 & 19.72 & 1.62 & 2.45 & 0.14 & 0.21\\
+3 & 15 & 13.09 & 14.19 & 15.26 & 15.75 & 26.28 & 1.54 & 2.35 & 0.15 & 0.19\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=.92\linewidth]{runtime}
+\caption{Median solver time (lines) and range up to the 99th percentile (shaded), logarithmic scale. Same data as Table~\ref{tab:runtime}.}
+\label{fig:runtime}
+\end{figure}
+
+The scaling part of the original study also had no missed interval in 120,000 steps. In the other parts, which shared the computer with other work, 18 steps exceeded 100~ms (17 LP, 1 QP). Solver time on a desktop system is therefore no real-time guarantee. It also excludes communication and operating-system delays of a real controller.
+
+\section{Comparison with other techniques}
+\label{sec:techniques}
+
+This section places both programs next to other ways of solving or replacing them. It uses the main results and a supplementary study of 6,720 additional runs, described in Appendix~\ref{app:extra}. That study was added after the main results were fixed and does not change them.
+
+\paragraph{MATLAB routines against analytical solutions.} The QP was solved by \file{quadprog} and from its KKT conditions. The supplementary study adds the same pairing for the LP. Linear programming duality leads to an exact method that places a price on each budget and needs no solver (Appendix~\ref{app:price}). Table~\ref{tab:techniques} compares all four. Each analytical method gives the same decision as the corresponding MATLAB routine within its tolerance, at a small fraction of the time. The slowness of the LP in Section~\ref{sec:computation} is thus a property of the general solver and not of the absolute loss.
+
+\begin{table}[!htb]
+\centering\small
+\caption{MATLAB routines and analytical methods for the same problems: median time per decision in ms over 500 random problems per size, MATLAB R2024b, one laptop. One of the 2,000 \file{linprog} calls took 153~ms. Data: \file{results/extra/solver\_comparison.csv}.}
+\label{tab:techniques}
+\begin{tabular}{@{}llrrrrl@{}}
+\toprule
+Problem & Technique & \multicolumn{4}{c}{Problem size $(M,K)$} & Largest action difference\\
+\cmidrule(lr){3-6}
+& & (1,3) & (3,3) & (1,15) & (3,15) & within each pair\\
+\midrule
+LP & \file{linprog}, three stages & 9.60 & 10.53 & 11.69 & 24.82 & \\
+LP & Budget prices (duality) & 0.30 & 0.42 & 0.30 & 0.44 & $5.0\times10^{-7}$\\
+\addlinespace
+QP & \file{quadprog} & 2.03 & 2.07 & 1.94 & 2.03 & \\
+QP & Clipping and bisection (KKT) & 0.19 & 0.21 & 0.17 & 0.20 & $5.6\times10^{-9}$ (re-run of main study)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Faults of every xApp.} The main study lets only the energy xApp fail, and only by asking for more. The supplementary study lets each xApp fail in turn and ask for everything or for nothing. Figure~\ref{fig:extra} shows that the result depends on the fault. Over the six faults, the \emph{worst} deviation is smaller for the LP in both traffic levels and in all 30 seeds: 0.226 against 0.302 under congestion and 0.187 against 0.207 under light traffic. For a fairness xApp that asks for nothing, the QP moves less than half as far as the LP. The study also measured how far each action lies outside the range of the healthy requests. For the LP this distance was exactly zero in all 720 fault runs. For the QP it reached a mean of 0.058 under congestion and 0.151 under light traffic. This agrees with Proposition~\ref{prop:bracket}, and in these runs it also held when a budget was active, which the proposition does not cover.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=.92\linewidth]{extra_faults}
+\caption{Peak deviation after a one-step fault of each xApp, $M=1$, $K=3$, $T=100$, mean over 30 seeds. The categories name the faulty xApp. Missing bars are zero. Data: \file{results/extra}.}
+\label{fig:extra}
+\end{figure}
+
+\paragraph{Existing decision rules.} Table~\ref{tab:rules} lists simple rules whose ideas appear in the literature. Static prioritization is used in \cite{adamczyk2023} and, for either of two xApps, in \cite{wadud2024case}, which also resets controls to a default. Fixed rules are immune to the xApps they ignore and most exposed to the one they follow. The default rule shows that deviation alone is a poor measure: it ignores every request and has zero deviation. These rules reproduce a decision idea in our simulator. They are not the published systems, and the numbers cannot be compared with published results. PACIFISTA \cite{pacifista2025}, QACM \cite{wadud2024qacm} and xTRUCE \cite{xtruce2026} need offline profiles, performance models or service targets that a black-box arbiter does not have, so they were not implemented.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Optimization against simple rules, supplementary study, $M=1$, mean over 30 seeds. The worst deviation is taken over all six faults.}
+\label{tab:rules}
+\begin{tabular}{@{}lrrrl@{}}
+\toprule
+Method & \multicolumn{2}{c}{Worst peak deviation} & Served (Mbit/s) & Uses all requests\\
+\cmidrule(lr){2-3}
+& Congestion & Light & Congestion & \\
+\midrule
+LP & 0.226 & 0.187 & 1.680 & yes\\
+LP with bandwidth fill & 0.179 & 0.125 & 1.759 & yes\\
+QP & 0.302 & 0.207 & 1.767 & yes\\
+Average & 0.259 & 0.189 & 1.748 & yes\\
+Priority (throughput first) & 0.391 & 0.394 & 1.838 & no\\
+Energy first & 0.265 & 0.369 & 1.082 & no\\
+Default action & 0.000 & 0.000 & 1.724 & no\\
+Energy xApp excluded & 0.346 & 0.314 & 1.822 & no\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Origin of the throughput gap.} The row ``LP with bandwidth fill'' takes the LP action and distributes the unassigned bandwidth in proportion to its shares. This closes 91\% of the gap to the QP, for one and for three cells. The unassigned bandwidth is therefore the main reason for the lower throughput of the LP. The filled action is a diagnostic. It no longer minimizes $J_1$, and it can leave the healthy range.
+
+\paragraph{Synthesis.} All methods stayed feasible. The LP offers a provable rule for faults below half of the weight, small control movement and the best worst case over the faults tested. It pays with a sudden change above one half, memory at exactly one half and about 5\% less served traffic under congestion. The QP responds gradually, has a unique solution, is simple to compute and uses the full band under congestion. In return, every request pulls on it, faulty or not. Which one is preferable depends on the traffic and on the faults expected. The data do not support a universal winner.

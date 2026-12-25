@@ -1,0 +1,17 @@
+=== Member B LP tests, solve_lp_price (MATLAB 24.2.0.2740171 (R2024b) Update 1) ===
+[PASS] 1. Fixture: action [.4 .2 .5 .3], cost .72, sol contract.
+[PASS] 2. Binding budget: share loss .15.
+[PASS] 3. Tie rule: previous action first, then coordinate order.
+[PASS] 4. 100/100 grid problems match exhaustive search (51 had cost ties, worst error 1.7e-16).
+[PASS] 5. 80/80 random 1- and 3-cell problems optimal (gap 1.8e-15, violation 2.2e-16, cost giveback 8.9e-16).
+[PASS] 6. No shift below 0.5, tie at 0.5, capture above 0.5.
+[PASS] 7. Three cells keep their own limits.
+[PASS] 8. 60 closed-loop steps stayed feasible (worst violation 2.2e-16).
+[PASS] 9. 17 malformed inputs rejected by name, 2 infeasible cases reported.
+ALL 9 MEMBER B TEST GROUPS PASSED.
+[PASS] C1. solve_lp_price passes all nine test_B groups.
+[PASS] C2. Agrees with solve_lp (action 3.0e-07, cost 1.0e-08); prices are complementary.
+[PASS] C3. compare_case matches run_case exactly, clean and with a spike.
+[PASS] C4. Distance outside the healthy range matches a direct calculation.
+[PASS] C5. Bandwidth fill and literature rules.
+ALL 5 COMPARISON TEST GROUPS PASSED.

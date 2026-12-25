@@ -1,0 +1,12 @@
+\chapter{Conclusion}
+\label{ch:conclusion}
+
+This project treated conflicting requests from black-box xApps as an optimization problem. It answers the three research questions as follows.
+
+\emph{Formulation.} Five groups of physical limits lead to one normalized polytope that all methods share. Weighted absolute disagreement becomes an exact linear program through an epigraph form, and weighted squared disagreement is a strictly convex quadratic program. If the last action was feasible and the static limits stay constant, a feasible action exists at every step.
+
+\emph{Analysis and verification.} The LP follows a weighted median. It ignores faulty xApps with less than half of the total weight when the healthy xApps agree, and a counterexample shows that this limit is sharp. The QP is the projection of the weighted mean onto the feasible set. Its KKT conditions give a clipping formula with one scalar unknown per budget. The analytical and numerical solutions agreed within the target of $10^{-6}$ in all but two of 564 comparisons, and in all repeated comparisons after a solver tolerance had been corrected. No solve failed in 2,820 runs, and the largest constraint violation was $1.1\times10^{-14}$.
+
+\emph{Comparison.} Neither loss was better throughout. For faults of the energy xApp, the QP deviated less under congestion and the LP under light traffic, in every seed. The LP moved the controls less, but it served about 5\% less traffic under congestion, mainly because it left 10\% of the bandwidth unassigned. The QP needed about 1.5~ms per decision and its analytical version about 0.1~ms, against 7 to 13~ms for the LP with a general solver. All of these are far below the 100~ms interval on the computer used for timing. A supplementary study showed that an analytical method based on duality removes most of the time difference.
+
+The choice between the two losses is therefore a choice between a sharp guarantee below one half with a sudden change above it, and a gradual response to every request. These conclusions hold for the simulated network and xApps of this report.
