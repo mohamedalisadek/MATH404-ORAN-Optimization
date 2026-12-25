@@ -1,0 +1,179 @@
+\chapter{Additional Derivations}
+\label{app:derivations}
+
+\section{One linear program for the coordinate-order rule}
+
+The third stage of the tie rule selects the action with the smallest $x_1$, then the smallest $x_2$, and so on. This could require $d$ further programs. One program is enough: minimize $\sum_jc_jx_j$ with $c=(d,d-1,\dots,1)/d$ over the actions that remain after stages 1 and 2.
+
+Consider one budget block with optimal price $\pi\ge0$ on its budget. An action is optimal exactly when each $x_j$ minimizes its own convex cost plus $\pi x_j$ and complementary slackness holds. For each coordinate these minimizers form an interval. The optimal set of the block is therefore $\{p\le x\le q\}$ together with $\sum x_j\le B$ if $\pi=0$, or $\sum x_j=B$ if $\pi>0$. Stage~2 minimizes a separable convex function over a set of this form and leaves another set of the same form.
+
+If the sum is not fixed, every coordinate takes its smallest value, which is also what the coordinate rule selects. If the sum is fixed, lowering one coordinate by some amount raises another one by the same amount. Since $c_i>c_j$ for $i<j$, exchanging mass from an earlier to a later coordinate always reduces the objective. The minimizer therefore has the smallest possible $x_1$, then the smallest possible $x_2$, and so on. The argument needs disjoint budget blocks.
+
+\section{Exact LP solution from budget prices}
+\label{app:price}
+
+The LP has an analytical solution that parallels the KKT solution of the QP. For one block with limits $l,r$ and budget $B$, relax the budget with a price $\pi\ge0$:
+\begin{equation}
+g(\pi)=\min_{l\le x\le r}\sum_j\Bigl(\sum_kw_k\abs{x_j-a_{jk}}+\pi x_j\Bigr)-\pi B .
+\end{equation}
+For every feasible $x$ the added term $\pi(\sum_jx_j-B)$ is at most zero, so $g(\pi)$ is a lower bound on the optimal cost. Strong duality of linear programming states that $\max_{\pi\ge0}g(\pi)$ equals it.
+
+For a fixed price the coordinates separate. Let $W_j(x)$ be the total weight of the requests at or below $x$. Immediately to the right of $x$ the slope of coordinate $j$ is
+\begin{equation}
+W_j(x)-\bigl(1-W_j(x)\bigr)+\pi=2W_j(x)-1+\pi .
+\end{equation}
+The smallest minimizer $p_j(\pi)$ is the first request at which $W_j\ge(1-\pi)/2$, moved into $[l_j,r_j]$. For $\pi=0$ this is the weighted median. The largest minimizer $q_j(\pi)$ is the first request at which $W_j>(1-\pi)/2$, also moved into the limits. A higher price lowers both.
+
+The optimal price is the smallest $\pi\ge0$ with $\sum_jp_j(\pi)\le B$. The functions $p_j$ change only at prices $1-2W$, where $W$ is a partial sum of weights, so a binary search over at most $NK+1$ values is exact. The tie rule then has a closed form: move $v$ into $[p,q]$, and reduce the first coordinates or raise the last ones until the budget holds. The implementation \file{lp/solve\_lp\_price.m} compares its cost with $g(\pi)$ in every call.
+
+As an example, let every xApp request shares $(0.65,0.50)$ under a budget of 1. The medians exceed the budget by 0.15. The optimal price is $\pi=1$: one more unit of bandwidth would remove one unit of disagreement. The optimal cost of the block is 0.15, and all shares with sum 1 in $[0.50,0.65]\times[0.35,0.50]$ attain it.
+
+\chapter{Verification Details}
+\label{app:verification}
+
+Table~\ref{tab:corner} lists hand-solved projection cases used to test Algorithm~\ref{alg:projection}. Figure~\ref{fig:agreement} shows the errors of all random cases.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Hand-solved cases for one budget block (\file{tests/test\_C.m}).}
+\label{tab:corner}
+\begin{tabular}{@{}lllrll@{}}
+\toprule
+Target $b$ & Lower $l$ & Upper $r$ & $B$ & Result & Shift $\theta$\\
+\midrule
+(0.65, 0.50) & (0, 0) & (1, 1) & 1 & (0.575, 0.425) & 0.075\\
+(0.65, 0.50) & (0.60, 0) & (1, 1) & 1 & (0.60, 0.40) & 0.10\\
+(0.90, 0.20) & (0, 0) & (0.70, 1) & 1 & (0.70, 0.20) & 0\\
+(1, 0.30) & (0, 0.20) & (0.60, 1) & 0.80 & (0.60, 0.20) & any in [0.1, 0.4]\\
+(0.95, 0.80, 0.60) & (0, 0.10, 0.10) & (0.20, 1, 1) & 1 & (0.20, 0.50, 0.30) & 0.30\\
+(0.90, 0.70) & (0.40, 0) & (0.40, 0.80) & 1 & (0.40, 0.60) & 0.10\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=.82\linewidth]{agreement}
+\caption{Errors of the 80 random QP cases after the precision fix. Zero errors are drawn at $10^{-17}$. Data: \file{results/verification/c\_postfix\_cases.csv}.}
+\label{fig:agreement}
+\end{figure}
+
+\begin{table}[!htb]
+\centering\small
+\caption{Agreement of QP and KKT in the integrated runs: largest action difference per run pair.}
+\begin{tabular}{@{}lrlrl@{}}
+\toprule
+Part & \multicolumn{2}{c}{Original runs} & \multicolumn{2}{c}{Repeated after the fix}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+& Pairs & Largest & Pairs & Largest\\
+\midrule
+Base and light & 420 & $7.7\times10^{-7}$ & 0 & not repeated\\
+Weights & 120 & $1.8\times10^{-10}$ & 120 & $9.8\times10^{-13}$\\
+Scaling & 24 & $1.5\times10^{-6}$ (2 above $10^{-6}$) & 24 & $5.6\times10^{-9}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Seeds.} Main study: seeds 1--30 (base, light), 1--10 (weights) and 1--3 (scaling). LP tests: 404. QP tests: 20261223. Supplementary study: seeds 1--30 for the fault runs and 404 for the solver comparison. All random streams are local, so the order of the methods does not affect the results.
+
+\chapter{Reproduction and Data Sources}
+\label{app:repro}
+
+All commands are run in MATLAB from \file{oran\_blackbox\_arbiter/}. The Optimization Toolbox is needed for \file{linprog} and \file{quadprog}.
+
+\begin{small}
+\begin{verbatim}
+addpath('core','lp','qp','radio','tests')
+test_A; test_B; test_C; test_D; test_integration   % all tests
+main                                               % reference case
+main('full')                                       % complete main study
+addpath('tests');       test_comparison            % supplementary tests
+addpath('experiments'); run_comparison             % supplementary study
+\end{verbatim}
+\end{small}
+
+\begin{table}[!htb]
+\centering\small
+\caption{Source of the reported numbers. Paths are relative to \file{oran\_blackbox\_arbiter/results/}.}
+\begin{tabularx}{\linewidth}{@{}P{4.6cm}L@{}}
+\toprule
+Item & Source\\
+\midrule
+Table~\ref{tab:verification} & \file{B/test\_B\_log.txt}, \file{verification/after\_fix\_test\_log.txt}, \file{C/pure\_qp\_kkt\_verification.json}, \file{A/full/**/summary.csv}\\
+Table~\ref{tab:faults}, Table~\ref{tab:kpi}, Table~\ref{tab:cross}, Figure~\ref{fig:kpi} & \file{A/full/base}, \file{A/full/light}; assigned bandwidth from \file{knowledge\_base/reports/A.md}\\
+Table~\ref{tab:step} & Script in \file{knowledge\_base/reports/B.md}\\
+Figure~\ref{fig:fixture} & \file{B/fault\_sweep.csv}\\
+Figure~\ref{fig:weights} & \file{A/full/weights}\\
+Table~\ref{tab:runtime}, Figure~\ref{fig:runtime} & \file{verification/loop\_timing\_pooled.csv}\\
+Table~\ref{tab:techniques}, Table~\ref{tab:rules}, Figure~\ref{fig:extra}, Table~\ref{tab:extrafaults} & \file{extra/}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The main results belong to repository commit \file{93e965c}. The supplementary study was added on top of that commit. Data figures are drawn from these files by \file{figures/make\_figures.py}.
+
+\chapter{Team Contributions and AI Disclosure}
+\label{app:team}
+
+\begin{table}[!htb]
+\centering\small
+\caption{Division of work.}
+\begin{tabularx}{\linewidth}{@{}llL@{}}
+\toprule
+Part & Member & Work\\
+\midrule
+A & \supply{name} & Configuration, constraint builder, simulated xApps, baselines, control loop, main experiments and their report\\
+B & Mohammed Ashraf & Linear program, tie rule, robustness theorem and counterexample, LP tests and report, supplementary comparison\\
+C & \supply{name} & Quadratic program, KKT derivation, projection solver, verification and report\\
+D & \supply{name} & Radio model, traffic and channel traces, radio tests and report\\
+All & & \supply{who did final verification, report review and slides}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Use of AI tools.} AI assistants were used in this project. The following statements come from the repository or are known from the work itself.
+\begin{itemize}
+\item \emph{QP and KKT.} ChatGPT suggested the consolidation of static and slew limits in Section~\ref{sec:consolidate}. It drafted both KKT derivations and wrote and ran the independent Python check. The consolidation is a standard technique and is not claimed as new.
+\item \emph{QP solver code and final verification.} The Antigravity coding assistant implemented the MATLAB solvers of part~C, ran the independent verification in MATLAB R2026a and applied the precision fix of Section~\ref{sec:verification}.
+\item \emph{LP, supplementary study and this report.} An AI assistant wrote code, tests and report text for part~B and for the supplementary comparison, and drafted this report from the repository and its result files.
+\item \emph{Other parts.} \supply{AI use in parts A and D, if any}
+\end{itemize}
+The team is responsible for the content and has to be able to reproduce each derivation. Independent checks that were actually run are listed in Table~\ref{tab:verification}.
+
+\chapter{Supplementary Comparison}
+\label{app:extra}
+
+This study was added after the main results had been fixed. It uses the same traces, limits, xApp rules and radio model.
+
+\paragraph{Protocol.} Each run has $T=100$ steps. At step 50 one xApp replaces its whole request by 1 (``everything'') or 0 (``nothing'') for one step. All combinations of three faulty xApps, two fault values, two loads, one and three cells, eight methods and 30 seeds were run, plus the fault-free runs: 6,720 runs without a failed solve. The control loop reproduces the actions of the main loop exactly for the faults that both support. Served traffic is averaged from step 11 on. The LP is solved with budget prices (Appendix~\ref{app:price}).
+
+\paragraph{Distance outside the healthy range.} At the fault step, let $\overline a_i$ and $\underline a_i$ be the largest and the smallest healthy request in coordinate $i$. The distance is $\frac1d\sum_i\bigl([x_i-\overline a_i]_++[\underline a_i-x_i]_+\bigr)$.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Supplementary study, $M=1$, mean over 30 seeds. Peak deviation and distance outside the healthy range for each fault. In every row the method with the smaller peak deviation was the same in all 30 seeds. For $M=3$ the peak deviations differ by less than 0.001.}
+\label{tab:extrafaults}
+\begin{tabular}{@{}lllrrrr@{}}
+\toprule
+& & & \multicolumn{2}{c}{Peak deviation} & \multicolumn{2}{c}{Outside healthy range}\\
+\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Load & Faulty xApp & Asks for & LP & QP & LP & QP\\
+\midrule
+Congestion & Throughput & everything & 0.000 & 0.029 & 0.000 & 0.040\\
+Congestion & Throughput & nothing & 0.226 & 0.302 & 0.000 & 0.058\\
+Congestion & Energy & everything & 0.040 & 0.023 & 0.000 & 0.000\\
+Congestion & Energy & nothing & 0.000 & 0.074 & 0.000 & 0.055\\
+Congestion & Fairness & everything & 0.041 & 0.020 & 0.000 & 0.000\\
+Congestion & Fairness & nothing & 0.226 & 0.102 & 0.000 & 0.000\\
+\addlinespace
+Light & Throughput & everything & 0.000 & 0.149 & 0.000 & 0.150\\
+Light & Throughput & nothing & 0.187 & 0.207 & 0.000 & 0.021\\
+Light & Energy & everything & 0.168 & 0.180 & 0.000 & 0.017\\
+Light & Energy & nothing & 0.000 & 0.063 & 0.000 & 0.062\\
+Light & Fairness & everything & 0.168 & 0.144 & 0.000 & 0.005\\
+Light & Fairness & nothing & 0.187 & 0.092 & 0.000 & 0.000\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Limits of the study.} Faults last one step and take only two extreme values, and the healthy xApps always hold at least 60\% of the weight. The simple rules in Table~\ref{tab:rules} copy decision ideas and not published systems.

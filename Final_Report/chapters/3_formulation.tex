@@ -1,0 +1,158 @@
+\chapter{Optimization Problem Formulation}
+\label{ch:formulation}
+
+\section{Objective motivation}
+
+The arbiter can observe how far an action $x$ lies from a request $a_k$, but not what that distance costs the xApp. We therefore minimize a weighted sum of distances. The signed difference $x-a_k$ cannot be used, since positive and negative differences would cancel. Two natural alternatives are the absolute and the squared difference:
+\begin{equation}
+J_1(x)=\sum_{k=1}^{K}w_k\norm{x-a_k}_1,\qquad
+J_2(x)=\sum_{k=1}^{K}w_k\norm{x-a_k}_2^2 .
+\label{eq:objectives}
+\end{equation}
+Doubling one difference doubles its contribution to $J_1$ and quadruples its contribution to $J_2$. The squared loss therefore spends more effort on the largest differences, and one extreme request pulls strongly on the solution. Under the absolute loss a request pulls with a force equal to its weight, however far away it is. Figure~\ref{fig:losses} shows both losses for a single control. Neither loss is derived from a radio law. They are modelling choices, and comparing them is the purpose of this report. Neither contains a penalty on movement; movement is limited by hard constraints only.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=.78\linewidth,height=5.6cm,axis lines=left,xmin=5,xmax=33,ymin=0,ymax=.62,xlabel={First slice power (W)},ylabel={Weighted disagreement},xtick={5,10,15,20,25,30},clip=false,tick label style={font=\small},label style={font=\small}]
+\addplot[black,thick,domain=5:30,samples=251]{.4*abs((x-30)/25)+.35*abs((x-10)/25)+.25*abs((x-15)/25)};
+\addplot[black,thick,dashed,domain=5:30,samples=101]{.4*((x-30)/25)^2+.35*((x-10)/25)^2+.25*((x-15)/25)^2};
+\addplot[only marks,mark=*,mark size=2.4pt]coordinates{(15,.31)};
+\addplot[only marks,mark=square*,mark size=2.4pt]coordinates{(19.25,.1291)};
+\node[font=\small,anchor=west]at(axis cs:30.2,.43){absolute};
+\node[font=\small,anchor=west]at(axis cs:30.2,.264){squared};
+\node[font=\small,anchor=north]at(axis cs:15,.295){15 W};
+\node[font=\small,anchor=north]at(axis cs:19.25,.112){19.25 W};
+\end{axis}
+\end{tikzpicture}
+\caption{Both losses for the first power of the reference case, with requests of 30, 10 and 15~W and weights 0.40, 0.35 and 0.25. The absolute loss is minimized by the weighted median, the squared loss by the weighted mean. The two vertical scales are different quantities and should not be compared.}
+\label{fig:losses}
+\end{figure}
+
+\section{The five constraint groups}
+\label{sec:constraints}
+
+Each group is stated in physical units and then normalized with~\eqref{eq:denormalize}. Let $P_{\mathrm{r}}=P_{\max}-P_{\min}>0$.
+
+\paragraph{C1, power range.} An amplifier has a largest output, and an active slice needs a positive minimum:
+\begin{equation}
+P_{\min}\le p_{mn}\le P_{\max}\quad\Longleftrightarrow\quad 0\le x^p_{mn}\le1 .
+\end{equation}
+
+\paragraph{C2, power budget.} The slices of a cell share one supply. Substituting~\eqref{eq:denormalize},
+\begin{equation}
+\sum_{n=1}^{N}\bigl(P_{\min}+P_{\mathrm r}x^p_{mn}\bigr)\le P_{\mathrm{tot}}
+\;\Longleftrightarrow\;
+NP_{\min}+P_{\mathrm r}\sum_nx^p_{mn}\le P_{\mathrm{tot}}
+\;\Longleftrightarrow\;
+\sum_nx^p_{mn}\le B_p:=\frac{P_{\mathrm{tot}}-NP_{\min}}{P_{\mathrm r}} .
+\end{equation}
+With the values of Table~\ref{tab:params}, $B_p=(40-10)/25=1.2$.
+
+\paragraph{C3, bandwidth budget.} The shares of a cell cannot exceed the whole band:
+\begin{equation}
+\sum_ns_{mn}\le1\quad\Longleftrightarrow\quad\sum_nx^s_{mn}\le B_s:=1 .
+\end{equation}
+
+\paragraph{C4, share floors.} Every slice keeps a guaranteed minimum share:
+\begin{equation}
+s_{\min,n}\le s_{mn}\le1\quad\Longleftrightarrow\quad s_{\min,n}\le x^s_{mn}\le1 .
+\end{equation}
+
+\paragraph{C5, slew limits.} Controls may not jump between steps. With $v$ the normalized last executed action,
+\begin{equation}
+\abs{p_{mn}-p\prev_{mn}}\le\Delta_p,\quad \abs{s_{mn}-s\prev_{mn}}\le\Delta_s
+\quad\Longleftrightarrow\quad v_j-\delta_j\le x_j\le v_j+\delta_j ,
+\end{equation}
+where $\delta_j=\delta_p=\Delta_p/P_{\mathrm r}$ for powers and $\delta_j=\delta_s=\Delta_s$ for shares. These are hard constraints and not a penalty.
+
+\paragraph{Common feasible set.} Let $L=(0_q,\,s_{\min},\dots,s_{\min})$ and $\mathbf 1$ be the static limits from C1 and C4. All methods use
+\begin{equation}
+\F(v)=\bigl\{x\in\R^d:\ L\le x\le\mathbf 1,\quad v-\delta\le x\le v+\delta,\quad Ax\le h\bigr\}.
+\label{eq:F}
+\end{equation}
+The matrix $A\in\{0,1\}^{2M\times d}$ has one row per cell for power, followed by one row per cell for bandwidth. Each row has ones on its own $N$ entries. The caps are $h=(B_p\mathbf 1_M,\ B_s\mathbf 1_M)$. The symbol $h$ is used because $b$ denotes the weighted mean below. For $M=1$ and $N=2$,
+\begin{equation}
+A=\begin{bmatrix}1&1&0&0\\0&0&1&1\end{bmatrix},\qquad h=\begin{bmatrix}1.2\\1\end{bmatrix}.
+\end{equation}
+
+\section{Linear program and epigraph form}
+\label{sec:lp}
+
+The absolute value in $J_1$ is not linear. For each request $k$ and coordinate $i$ add a variable $t_{ik}$ and require
+\begin{equation}
+t_{ik}\ge x_i-a_{ik},\qquad t_{ik}\ge a_{ik}-x_i,\qquad t_{ik}\ge0 .
+\label{eq:epigraph}
+\end{equation}
+The first two inequalities together state $t_{ik}\ge\abs{x_i-a_{ik}}$. The linear program is
+\begin{equation}
+\min_{x,\,t}\ \sum_{k=1}^{K}w_k\sum_{i=1}^{d}t_{ik}\qquad\text{subject to }x\in\F(v)\text{ and }\eqref{eq:epigraph}.
+\label{eq:lp}
+\end{equation}
+
+\begin{proposition}
+Program~\eqref{eq:lp} has the same optimal value and the same optimal actions as the problem $\min_{x\in\F(v)}J_1(x)$.
+\end{proposition}
+\begin{proof}
+For fixed $x$, the variables $t_{ik}$ appear only in~\eqref{eq:epigraph} and in the objective, with coefficients $w_k>0$. If some $t_{ik}$ were larger than $\abs{x_i-a_{ik}}$, it could be reduced without breaking a constraint, and the objective would fall. The best choice is therefore $t_{ik}=\abs{x_i-a_{ik}}$, with objective value $J_1(x)$. Minimizing over $x$ gives the result.
+\end{proof}
+
+The program has $d+dK$ variables and, besides bounds, $2dK+2M$ inequalities. For one cell and three xApps these are 16 and 26.
+
+\paragraph{Tie rule.} A linear program can have many optimal actions. The implementation solves three linear programs in sequence, each keeping the earlier results:
+\begin{enumerate}
+\item minimize $J_1(x)$ and store the optimal value $J_1^\star$;
+\item minimize the movement $\norm{x-v}_1$ subject to $J_1(x)\le J_1^\star+\varepsilon$;
+\item select the action with the smallest $x_1$, then the smallest $x_2$, and so on, keeping both earlier values within $\varepsilon$.
+\end{enumerate}
+With $\varepsilon=0$ this defines a unique action. The code uses $\varepsilon=10^{-8}$, which must stay well above the solver tolerance of $10^{-10}$, so its actions are optimal up to about $10^{-8}$ in cost. Appendix~\ref{app:derivations} shows that one linear program is enough for the third stage. The second stage is a tie rule only. It never exchanges disagreement for less movement beyond $\varepsilon$, unlike a penalty.
+
+\section{Quadratic program in standard form}
+\label{sec:qp}
+
+Expand the squared norm and use $\sum_kw_k=1$:
+\begin{align}
+J_2(x)&=\sum_kw_k\bigl(x\T x-2a_k\T x+a_k\T a_k\bigr)\nonumber\\
+&=x\T x\sum_kw_k-2\Bigl(\sum_kw_ka_k\Bigr)\T x+\sum_kw_ka_k\T a_k\nonumber\\
+&=x\T x-2b\T x+c,\label{eq:qpexpand}
+\end{align}
+with
+\begin{equation}
+b:=\sum_kw_ka_k=Uw,\qquad c:=\sum_kw_ka_k\T a_k .
+\end{equation}
+A general solver minimizes $\tfrac12x\T Hx+f\T x$. Since $x\T x=\tfrac12x\T(2I)x$, matching terms gives
+\begin{equation}
+H=2I_d,\qquad f=-2b .
+\end{equation}
+The constant $c$ does not change the minimizer, but it must be added back before objective values are compared. The quadratic program is $\min_{x\in\F(v)}J_2(x)$.
+
+\section{Unconstrained optimizer and Euclidean projection}
+\label{sec:projection}
+
+Without constraints, the gradient $\nabla J_2(x)=2x-2b$ vanishes only at $x=b$, the weighted mean. With constraints, complete the square in~\eqref{eq:qpexpand}:
+\begin{equation}
+J_2(x)=\norm{x-b}_2^2+c-\norm{b}_2^2 .
+\label{eq:square}
+\end{equation}
+The last two terms are constant, so
+\begin{equation}
+\argmin_{x\in\F(v)}J_2(x)=\argmin_{x\in\F(v)}\tfrac12\norm{x-b}_2^2 .
+\label{eq:projection}
+\end{equation}
+The optimal action is the feasible point nearest to $b$. This is the same problem and not an approximation. The $K$ requests enter only through $b$, and the problem separates into one small problem per budget block. Section~\ref{sec:clipping} uses both facts.
+
+\paragraph{Reference case.} The team used one shared example to check every module. With
+\begin{equation}
+U=\begin{bmatrix}1&0.2&0.4\\0.2&0.2&0.8\\0.8&0.5&0.4\\0.2&0.3&0.6\end{bmatrix},\quad
+w=\begin{bmatrix}0.40\\0.35\\0.25\end{bmatrix},\quad
+v=\begin{bmatrix}0.60\\0.40\\0.55\\0.45\end{bmatrix},
+\label{eq:fixture}
+\end{equation}
+the rows of $b=Uw$ are
+\begin{align*}
+b_1&=0.40(1)+0.35(0.2)+0.25(0.4)=0.40+0.07+0.10=0.570,\\
+b_2&=0.40(0.2)+0.35(0.2)+0.25(0.8)=0.08+0.07+0.20=0.350,\\
+b_3&=0.40(0.8)+0.35(0.5)+0.25(0.4)=0.32+0.175+0.10=0.595,\\
+b_4&=0.40(0.2)+0.35(0.3)+0.25(0.6)=0.08+0.105+0.15=0.335 .
+\end{align*}
+In this case $b$ is feasible, as Section~\ref{sec:verification} confirms, so it is the QP solution. In general $b$ can violate a budget. This is the case under heavy traffic in Chapter~\ref{ch:results}, where the weighted mean of the bandwidth requests exceeds the band.

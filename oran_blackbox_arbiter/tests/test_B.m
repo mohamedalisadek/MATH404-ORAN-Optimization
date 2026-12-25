@@ -1,28 +1,31 @@
-function stats = test_B()
+function stats = test_B(solver)
 % TEST_B  Acceptance tests for Member B (LP and robustness).
 %   From the project root:  addpath('lp','tests'); test_B
-%   Needs the Optimization Toolbox. Does not use A, C or D.
+%   test_B(@solve_lp_price) runs the same tests on the price-based solver.
+%   solve_lp needs the Optimization Toolbox. Does not use A, C or D.
 
     root = fileparts(fileparts(mfilename('fullpath')));
     addpath(fullfile(root, 'lp'), fullfile(root, 'tests'));
+    if nargin < 1, solver = @solve_lp; end
     TOL = 1e-6;      % shared action and cost tolerance of the team
     [cfg, U, w, v] = b_reference_case();
-    fprintf('=== Member B LP tests (MATLAB %s) ===\n', version);
+    fprintf('=== Member B LP tests, %s (MATLAB %s) ===\n', func2str(solver), version);
 
     %% 1. Shared fixture and the sol contract
-    sol = solve_lp(U, w, v, cfg);
+    sol = solver(U, w, v, cfg);
     near(sol.action, [.4; .2; .5; .3], TOL);
     near(sol.objective, .72, TOL);
     near(sum(abs(sol.action - U), 1), [1 .2 1], TOL);
     assert(isequal(fieldnames(sol), {'action'; 'objective'; 'runtime_ms'; ...
         'feasible'; 'exitflag'; 'admission'; 'info'}));
     assert(islogical(sol.feasible) && sol.feasible && sol.exitflag == 1 && isempty(sol.admission));
-    assert(isequal(size(sol.action), [4 1]) && sol.runtime_ms > 0 && sol.info.rawExitflag == 1);
+    assert(isequal(size(sol.action), [4 1]) && sol.runtime_ms > 0);
+    if isequal(solver, @solve_lp), assert(sol.info.rawExitflag == 1); end
     fprintf('[PASS] 1. Fixture: action [.4 .2 .5 .3], cost .72, sol contract.\n');
 
     %% 2. Binding share budget: everyone asks for (.65,.50)
     Ub = U;  Ub(3,:) = .65;  Ub(4,:) = .50;
-    s = solve_lp(Ub, w, v, cfg);
+    s = solver(Ub, w, v, cfg);
     assert(sum(s.action(3:4)) <= 1 + 1e-8);
     near(sum(abs(s.action(3:4) - [.65; .50])), .15, TOL);
     near(s.action(3:4), [.55; .45], TOL);           % closest optimum to u_prev
@@ -30,13 +33,13 @@ function stats = test_B()
 
     %% 3. Ties on cost, then ties on movement as well
     [c1, U1, v1] = scalarCase([.2 .8], .55);
-    s = solve_lp(U1, [.5; .5], v1, c1);
+    s = solver(U1, [.5; .5], v1, c1);
     near(s.action(1), .55, TOL);  near(s.objective, .30, TOL);
     vt = v;  vt(3:4) = [.50; .40];                  % (.60,.40), (.55,.45), (.50,.50) all tie
-    s = solve_lp(Ub, w, vt, cfg);
+    s = solver(Ub, w, vt, cfg);
     near(s.action, [.4; .2; .5; .5], TOL);
     p = [3 1 2];                                    % xApp order must not matter
-    near(getfield(solve_lp(Ub(:,p), w(p), vt, cfg), 'action'), s.action, TOL); %#ok<GFLD>
+    near(getfield(solver(Ub(:,p), w(p), vt, cfg), 'action'), s.action, TOL); %#ok<GFLD>
     fprintf('[PASS] 3. Tie rule: previous action first, then coordinate order.\n');
 
     %% 4. Tie-heavy grid problems against exhaustive search (no linprog)
@@ -45,7 +48,7 @@ function stats = test_B()
     for t = 1:nGrid
         [cg, Ug, wg, vg] = gridCase(rs, 1 + 2*mod(t, 2), 1 + mod(t, 3));
         [best, tied] = exhaustive(cg, Ug, wg, vg);
-        s = solve_lp(Ug/10, wg/10, vg/10, toUnit(cg));
+        s = solver(Ug/10, wg/10, vg/10, toUnit(cg));
         assert(s.exitflag == 1);
         gridErr = max(gridErr, norm(s.action - best/10, inf));
         nTied = nTied + tied;
@@ -58,7 +61,7 @@ function stats = test_B()
     nRand = 80;  gap = 0;  primal = 0;  giveback = 0;
     for t = 1:nRand
         [cr, Ur, wr, vr] = randomCase(rs);
-        s = solve_lp(Ur, wr, vr, cr);
+        s = solver(Ur, wr, vr, cr);
         assert(s.exitflag == 1);
         gap = max(gap, abs(s.info.bestCost - dualOptimum(Ur, wr, cr.con)));
         primal = max(primal, s.info.residuals.primal);
@@ -72,16 +75,16 @@ function stats = test_B()
     x0 = [.4; .2; .5; .3];  bad = [.9; .2; .5; .3];  e1 = [1; 0; 0; 0];
     for a = [.1 .3 .49 .50 .51 .7]
         wa = [(1-a)/2; (1-a)/2; a];
-        s = solve_lp([x0 x0 bad], wa, x0, cfg);
+        s = solver([x0 x0 bad], wa, x0, cfg);
         near(s.action, x0 + (a > .5)*(bad - x0), TOL);
         if a < .5                                   % healthy proposals differ by +-0.02
             H = [x0 - .02*e1, x0 + .02*e1];
-            s = solve_lp([H bad], wa, x0, cfg);
+            s = solver([H bad], wa, x0, cfg);
             bound = 2*sum(abs(H - x0), 1)*wa(1:2) / (1 - 2*a);
             assert(sum(abs(s.action - x0)) <= bound + TOL);
         end
     end
-    s = solve_lp([x0 x0 bad], [.25; .25; .5], bad, cfg);
+    s = solver([x0 x0 bad], [.25; .25; .5], bad, cfg);
     near(s.action, bad, TOL);                       % at exactly 0.5 the last action decides
     fprintf('[PASS] 6. No shift below 0.5, tie at 0.5, capture above 0.5.\n');
 
@@ -92,10 +95,10 @@ function stats = test_B()
     U3 = [repmat(U(1:2,:), 3, 1); repmat(U(3:4,:), 3, 1)];
     v3 = [repmat(v(1:2), 3, 1); repmat(v(3:4), 3, 1)];
     x3 = [repmat([.4; .2], 3, 1); repmat([.5; .3], 3, 1)];
-    near(getfield(solve_lp(U3, w, v3, c3), 'action'), x3, TOL); %#ok<GFLD>
+    near(getfield(solver(U3, w, v3, c3), 'action'), x3, TOL); %#ok<GFLD>
     c3.con.ub(3) = .25;  c3.con.ub(9) = .35;        % cell 2, slice 1: indices 3 and 9
     x3([3 9]) = [.25; .35];
-    near(getfield(solve_lp(U3, w, v3, c3), 'action'), x3, TOL); %#ok<GFLD>
+    near(getfield(solver(U3, w, v3, c3), 'action'), x3, TOL); %#ok<GFLD>
     fprintf('[PASS] 7. Three cells keep their own limits.\n');
 
     %% 8. Closed loop with moving slew limits never becomes infeasible
@@ -104,7 +107,7 @@ function stats = test_B()
         cl = cfg;
         if t > 40, step = zeros(4, 1); end          % frozen limits: only x itself fits
         cl.con.lb = max(L, x - step);  cl.con.ub = min(1, x + step);
-        s = solve_lp(rand(rs, 4, 3), w, x, cl);
+        s = solver(rand(rs, 4, 3), w, x, cl);
         assert(s.exitflag == 1);
         loop = max(loop, s.info.residuals.primal);
         x = s.action;
@@ -132,12 +135,12 @@ function stats = test_B()
         'lp:InvalidBineq',         U, w, v, setfield(cfg, 'con', 'bineq', [1.2 1])
         'lp:DimensionMismatch',    U, w, v, setfield(cfg, 'K', 4)};
     for t = 1:size(bad, 1)
-        throws(bad{t, 1}, @() solve_lp(bad{t, 2:5}));
+        throws(bad{t, 1}, @() solver(bad{t, 2:5}));
     end
     cb = cfg;  cb.con.bineq(2) = .3;
     cc = cfg;  cc.con.lb(1) = .8;  cc.con.ub(1) = .7;
     for c = {cb, cc}
-        s = solve_lp(U, w, v, c{1});
+        s = solver(U, w, v, c{1});
         assert(~s.feasible && s.exitflag < 0 && isequal(size(s.action), [4 1]));
         assert(all(isnan(s.action)) && isnan(s.objective) && contains(s.info.message, 'Infeasible'));
     end

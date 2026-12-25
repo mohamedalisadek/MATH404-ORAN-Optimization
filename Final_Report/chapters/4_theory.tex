@@ -1,0 +1,250 @@
+\chapter{Theoretical Analysis}
+\label{ch:theory}
+
+\section{Convexity and existence}
+
+\begin{proposition}\label{prop:convex}
+$\F(v)$ is a compact convex polytope. If it is nonempty, $J_1$ and $J_2$ attain their minimum on it. The minimizer of $J_2$ is unique; the minimizer of $J_1$ need not be.
+\end{proposition}
+\begin{proof}
+$\F(v)$ is an intersection of finitely many closed half-spaces, so it is closed and convex. The bounds $L\le x\le\mathbf 1$ make it bounded. Both objectives are continuous, so by the Weierstrass theorem each attains a minimum on a nonempty compact set. The Hessian of $J_2$ is $2I$, and $z\T(2I)z=2\norm{z}^2>0$ for $z\ne0$. Hence $J_2$ is strictly convex, and a strictly convex function has at most one minimizer on a convex set. For $J_1$, two requests of equal weight at 0.2 and 0.8 give the same cost at every point between them.
+\end{proof}
+
+All constraints are affine. For a convex problem with affine constraints and a differentiable objective, the KKT conditions are necessary and sufficient for optimality, and no strictly feasible interior point is required \cite{boyd2004,nocedal2006}. This matters here, because a zero slew limit can make an upper and a lower limit coincide.
+
+\section{Conditional robustness of the absolute loss}
+\label{sec:robust}
+
+It is well known that a weighted median resists outliers with less than half of the total weight \cite{huber1981}. The following result extends the idea to the constrained vector problem of this project.
+
+\begin{theorem}\label{thm:robust}
+Let $H$ be the set of healthy xApps and $\alpha=\sum_{k\notin H}w_k$ the total weight of all others. Let $x_0\in\F(v)$ be any feasible reference, $x^\star$ a minimizer of $J_1$ over $\F(v)$, and
+\[
+D=\norm{x^\star-x_0}_1,\qquad E=\sum_{k\in H}w_k\norm{a_k-x_0}_1 .
+\]
+Then $(1-2\alpha)D\le2E$. If $\alpha<\tfrac12$, then $D\le 2E/(1-2\alpha)$. In particular, if every healthy xApp requests the same feasible action $x_0$, then $x^\star=x_0$, whatever the others request.
+\end{theorem}
+\begin{proof}
+\emph{Healthy xApps.} For $k\in H$ the triangle inequality gives $D\le\norm{x^\star-a_k}_1+\norm{a_k-x_0}_1$. Subtracting $2\norm{a_k-x_0}_1$ and rearranging,
+\begin{equation}
+\norm{x^\star-a_k}_1-\norm{x_0-a_k}_1\ \ge\ D-2\norm{a_k-x_0}_1 .
+\label{eq:healthy}
+\end{equation}
+\emph{Other xApps.} For $k\notin H$ the triangle inequality in the other direction gives
+\begin{equation}
+\norm{x^\star-a_k}_1-\norm{x_0-a_k}_1\ \ge\ -D .
+\label{eq:faulty}
+\end{equation}
+\emph{Weighted sum.} The healthy weights sum to $1-\alpha$. Multiplying~\eqref{eq:healthy} and~\eqref{eq:faulty} by $w_k$ and adding,
+\begin{equation}
+J_1(x^\star)-J_1(x_0)\ \ge\ (1-\alpha)D-2E-\alpha D\ =\ (1-2\alpha)D-2E .
+\end{equation}
+\emph{Optimality.} Since $x_0$ is feasible and $x^\star$ is optimal, the left side is at most zero. Hence $(1-2\alpha)D\le2E$. For $\alpha<\tfrac12$ the factor $1-2\alpha$ is positive and can be divided out. If all healthy requests equal $x_0$, then $E=0$ and $D=0$.
+\end{proof}
+
+If $x^\star$ is only optimal up to $\varepsilon$ in cost, the same steps give $(1-2\alpha)D\le2E+\varepsilon$.
+
+The theorem depends on the \emph{weight} of the faulty xApps and not on their number. It says nothing about healthy xApps that disagree beyond the bound $2E/(1-2\alpha)$, which can be large. It also needs a reference that is feasible at the present step. The next result covers disagreeing healthy xApps in a weaker form.
+
+\begin{proposition}\label{prop:bracket}
+Let $\alpha<\tfrac12$ and let $x^\star$ minimize $J_1$ over $\F(v)$. In every coordinate in which neither a bound nor a budget is active at $x^\star$, the value $x^\star_i$ lies between the smallest and the largest healthy request.
+\end{proposition}
+\begin{proof}
+Suppose $x_i^\star$ is larger than every healthy request in coordinate $i$. Lowering it slightly is feasible, because no limit is active. This brings $x_i$ closer to all healthy requests, which changes the cost at rate $-(1-\alpha)$, and moves it away from the others at a rate of at most $+\alpha$. The total rate is at most $-(1-2\alpha)<0$, which contradicts optimality. The argument below the smallest healthy request is the same.
+\end{proof}
+
+A faulty xApp with less than half of the weight can therefore influence which healthy request is followed, but it cannot pull a free coordinate beyond all of them.
+
+\section{A counterexample at one half}
+
+The condition $\alpha<\tfrac12$ cannot be weakened. Take the reference case and let two healthy xApps with weights 0.25 and 0.25 request $x_0=(0.4,0.2,0.5,0.3)$. The faulty xApp, with weight 0.5, requests the same action except for the first power, where it asks for 0.9. Both requests are feasible. With the other coordinates fixed, the cost of the first power $z$ is
+\begin{equation}
+0.5\abs{z-0.4}+0.5\abs{z-0.9}=0.25\qquad\text{for every }z\in[0.4,0.9].
+\end{equation}
+Every value in this interval is optimal, so the program itself does not protect against the fault. The tie rule decides: with a last action of 0.4, 0.6 or 0.9, the implementation returns 0.4, 0.6 or 0.9. For a faulty weight above one half, the same example has its unique optimum at 0.9. This does not mean that a faulty majority always wins, since limits can still block its request.
+
+\section{KKT conditions of the original quadratic program}
+\label{sec:kktoriginal}
+
+We first derive the conditions with all five constraint groups kept separate. Every scalar inequality is written as $g\le0$ and receives a nonnegative multiplier, as shown in Table~\ref{tab:multipliers}. The symbol $\alpha$ keeps its meaning from Section~\ref{sec:robust}, so the multipliers of C1 are called $\kappa$.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Signed inequalities and multipliers of the original problem. The slew limits are written once for a general coordinate $j=1,\dots,d$.}
+\label{tab:multipliers}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Group & Inequality $g\le0$ & Multiplier & Count\\
+\midrule
+C1 & $-x^p_{mn}\le0$ & $\kappa^-_{mn}$ & $MN$\\
+   & $x^p_{mn}-1\le0$ & $\kappa^+_{mn}$ & $MN$\\
+C2 & $\sum_nx^p_{mn}-B_p\le0$ & $\lambda^p_m$ & $M$\\
+C3 & $\sum_nx^s_{mn}-B_s\le0$ & $\lambda^s_m$ & $M$\\
+C4 & $s_{\min,n}-x^s_{mn}\le0$ & $\beta^-_{mn}$ & $MN$\\
+   & $x^s_{mn}-1\le0$ & $\beta^+_{mn}$ & $MN$\\
+C5 & $v_j-\delta_j-x_j\le0$ & $\gamma^-_j$ & $2MN$\\
+   & $x_j-v_j-\delta_j\le0$ & $\gamma^+_j$ & $2MN$\\
+\midrule
+\multicolumn{3}{@{}l}{Total} & $8MN+2M$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Five groups thus produce $8MN+2M$ scalar multipliers, which is 18 for one cell with two slices. The Lagrangian adds every inequality, multiplied by its multiplier, to the objective:
+\begin{align}
+\mathcal L={}&J_2(x)
++\sum_{m,n}\bigl[-\kappa^-_{mn}x^p_{mn}+\kappa^+_{mn}(x^p_{mn}-1)\bigr]
++\sum_m\lambda^p_m\Bigl(\sum_nx^p_{mn}-B_p\Bigr)\nonumber\\
+&+\sum_m\lambda^s_m\Bigl(\sum_nx^s_{mn}-B_s\Bigr)
++\sum_{m,n}\bigl[\beta^-_{mn}(s_{\min,n}-x^s_{mn})+\beta^+_{mn}(x^s_{mn}-1)\bigr]\nonumber\\
+&+\sum_{j=1}^{d}\bigl[\gamma^-_j(v_j-\delta_j-x_j)+\gamma^+_j(x_j-v_j-\delta_j)\bigr].
+\label{eq:lagrangian}
+\end{align}
+
+\paragraph{Stationarity.} From~\eqref{eq:qpexpand}, $\partial J_2/\partial x_j=2(x_j-b_j)$. A lower limit contributes $-1$ and an upper limit or a budget contributes $+1$ to the derivative of its inequality. For a power coordinate $j=(m-1)N+n$ and for a share coordinate $j=q+(m-1)N+n$,
+\begin{align}
+2(x^p_{mn}-b_j)+\lambda^p_m-\kappa^-_{mn}+\kappa^+_{mn}-\gamma^-_j+\gamma^+_j&=0,\label{eq:statp}\\
+2(x^s_{mn}-b_j)+\lambda^s_m-\beta^-_{mn}+\beta^+_{mn}-\gamma^-_j+\gamma^+_j&=0.\label{eq:stats}
+\end{align}
+
+\paragraph{Primal and dual feasibility.} All inequalities of Table~\ref{tab:multipliers} hold, and all multipliers are nonnegative.
+
+\paragraph{Complementary slackness.} Every multiplier vanishes unless its inequality is active:
+\begin{equation}
+\begin{aligned}
+\kappa^-_{mn}x^p_{mn}&=0, & \kappa^+_{mn}(x^p_{mn}-1)&=0,\\
+\lambda^p_m\bigl(\textstyle\sum_nx^p_{mn}-B_p\bigr)&=0, & \lambda^s_m\bigl(\textstyle\sum_nx^s_{mn}-B_s\bigr)&=0,\\
+\beta^-_{mn}(s_{\min,n}-x^s_{mn})&=0, & \beta^+_{mn}(x^s_{mn}-1)&=0,\\
+\gamma^-_j(v_j-\delta_j-x_j)&=0, & \gamma^+_j(x_j-v_j-\delta_j)&=0 .
+\end{aligned}
+\end{equation}
+
+These conditions could be solved by guessing which inequalities are active. The number of combinations grows quickly, and many limits are redundant. The next section removes the redundancy.
+
+\section{Consolidating the limits}
+\label{sec:consolidate}
+
+Each coordinate has two lower limits, one static and one from the slew constraint, and two upper limits. Only the tighter one of each pair matters. Define
+\begin{equation}
+l_i=\max(L_i,\,v_i-\delta_i),\qquad r_i=\min(1,\,v_i+\delta_i).
+\label{eq:lr}
+\end{equation}
+
+\begin{proposition}\label{prop:consolidate}
+$\F(v)=\{x:\ l\le x\le r,\ Ax\le h\}$. The consolidated problem therefore has the same feasible set, the same optimal action and the same optimal value as the original one.
+\end{proposition}
+\begin{proof}
+A number is at least the maximum of two numbers if and only if it is at least each of them. Hence $x_i\ge l_i$ holds exactly when both lower limits hold. The same argument with the minimum covers the upper limits. The budgets are unchanged.
+\end{proof}
+
+For~\eqref{eq:fixture}, $l=(0.12,\,0,\,0.20,\,0.20)$ and $r=(1,\,0.88,\,0.90,\,0.80)$. The consolidated problem has $4MN+2M$ multipliers, 10 instead of 18. With $\mu,\nu,\lambda\ge0$ for lower limits, upper limits and budgets, its conditions are
+\begin{equation}
+2(x-b)+A\T\lambda-\mu+\nu=0,\quad
+\mu_i(l_i-x_i)=0,\quad \nu_i(x_i-r_i)=0,\quad \lambda_c(Ax-h)_c=0,
+\label{eq:kktcompact}
+\end{equation}
+together with primal feasibility.
+
+\paragraph{Recovering the original multipliers.} Given $\mu_i$, assign it to the original lower limit that equals $l_i$ and set the multiplier of the other one to zero. If both equal $l_i$, any nonnegative split with sum $\mu_i$ works. Treat $\nu_i$ in the same way. The sums $-\kappa^--\gamma^-$ (or $-\beta^--\gamma^-$) and $\kappa^++\gamma^+$ then equal $-\mu$ and $\nu$, so~\eqref{eq:statp} and~\eqref{eq:stats} hold. A positive multiplier is only ever attached to an active original limit, so complementary slackness holds as well. The consolidation is exact and not an approximation. It was suggested by an AI assistant and is a standard device; see the disclosure in Appendix~\ref{app:team}.
+
+\section{Analytical solution by clipping}
+\label{sec:clipping}
+
+Since each coordinate belongs to exactly one budget, the problem splits into $2M$ independent blocks. For one block with target $b$, limits $l,r$, budget $B$ and decision $z\in\R^N$, consider the scaled problem
+\begin{equation}
+\min_z\ \tfrac12\norm{z-b}_2^2\quad\text{subject to}\quad l\le z\le r,\quad\sum_iz_i\le B .
+\label{eq:block}
+\end{equation}
+Its Lagrangian, with multipliers $\theta\ge0$ for the budget and $\mu',\nu'\ge0$ for the limits, gives the stationarity condition
+\begin{equation}
+z_i-b_i+\theta-\mu'_i+\nu'_i=0 .
+\label{eq:blockstat}
+\end{equation}
+For a given $\theta$ there are three cases.
+\begin{itemize}
+\item \emph{Interior}, $l_i<z_i<r_i$. Both limit multipliers are zero, so $z_i=b_i-\theta$.
+\item \emph{At the lower limit}, $z_i=l_i$. Then $\nu'_i=0$ and $\mu'_i=l_i-(b_i-\theta)\ge0$, so $b_i-\theta\le l_i$.
+\item \emph{At the upper limit}, $z_i=r_i$. Then $\mu'_i=0$ and $\nu'_i=(b_i-\theta)-r_i\ge0$, so $b_i-\theta\ge r_i$.
+\end{itemize}
+One formula covers all three:
+\begin{equation}
+z_i(\theta)=\clip(b_i-\theta,\,l_i,\,r_i)=\min\{r_i,\ \max\{l_i,\ b_i-\theta\}\}.
+\label{eq:clip}
+\end{equation}
+All targets are lowered by the same amount $\theta$, and each stops at its own limit.
+
+\paragraph{Finding the shift.} The block is feasible if and only if $l\le r$ and $\sum_il_i\le B$. Let $S(\theta)=\sum_iz_i(\theta)$. Each term is continuous and nonincreasing in $\theta$, so $S$ is too (Figure~\ref{fig:shift}). If $S(0)\le B$, the budget does not bind and $\theta=0$. Otherwise the budget must be tight, and we need $S(\theta)=B$. At $\theta_{\max}=\max_i(b_i-l_i)$ every coordinate sits at its lower limit, so $S(\theta_{\max})\le B$. By the intermediate value theorem a solution lies in $(0,\theta_{\max}]$, and bisection finds it (Algorithm~\ref{alg:projection}). The structure of the solution is analytical; the shift itself is computed by a scalar root search. Similar threshold searches are known for related projections \cite{held1974,duchi2008}.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=.72\linewidth,height=5.4cm,axis lines=left,xmin=0,xmax=.62,ymin=.5,ymax=1.24,xlabel={Shift $\theta$},ylabel={Block total $S(\theta)$},xtick={0,.05,.1,.2,.3,.4,.5},xticklabels={0,0.05,0.1,0.2,0.3,0.4,0.5},ytick={.6,.8,1,1.15},clip=false,tick label style={font=\small},label style={font=\small}]
+\addplot[black,thick]coordinates{(0,1.15)(.05,1.05)(.5,.6)(.6,.6)};
+\addplot[black,dashed]coordinates{(0,1)(.6,1)};
+\addplot[only marks,mark=*,mark size=2.4pt]coordinates{(.1,1)};
+\draw[dotted](axis cs:.1,.5)--(axis cs:.1,1);
+\node[font=\small,anchor=north east]at(axis cs:.097,.985){$\theta=0.10$};
+\node[font=\small,anchor=south west]at(axis cs:.40,1.0){budget $B=1$};
+\draw(axis cs:.055,1.055)--(axis cs:.115,1.135);\node[font=\small,anchor=west]at(axis cs:.115,1.14){first share reaches its limit 0.60};
+\end{axis}
+\end{tikzpicture}
+\caption{Block total for $b=(0.65,0.50)$, $l=(0.60,0)$, $r=(1,1)$ and $B=1$. The slope halves when the first coordinate reaches its lower limit.}
+\label{fig:shift}
+\end{figure}
+
+\begin{algorithm}[!htb]
+\caption{Projection of one budget block (\file{qp/project\_blocks.m})}
+\label{alg:projection}
+\begin{algorithmic}[1]
+\Require target $b$, limits $l\le r$ with $\sum_il_i\le B$
+\State $z\gets\clip(b,l,r)$
+\If{$\sum_iz_i\le B$} \State \Return $z,\ \theta=0$ \EndIf
+\State $\theta_{\mathrm{lo}}\gets0,\quad\theta_{\mathrm{hi}}\gets\max_i(b_i-l_i)$
+\While{$\theta_{\mathrm{hi}}-\theta_{\mathrm{lo}}>10^{-12}$ and fewer than 80 iterations}
+  \State $\theta\gets(\theta_{\mathrm{lo}}+\theta_{\mathrm{hi}})/2$
+  \If{$\sum_i\clip(b_i-\theta,l_i,r_i)>B$} \State $\theta_{\mathrm{lo}}\gets\theta$ \Else \State $\theta_{\mathrm{hi}}\gets\theta$ \EndIf
+\EndWhile
+\State \Return $\clip(b-\theta_{\mathrm{hi}},l,r),\ \theta_{\mathrm{hi}}$ \Comment{the upper end is always feasible}
+\end{algorithmic}
+\end{algorithm}
+
+Computing $b$ takes $O(dK)$ operations and each bisection step $O(N)$ per block, so the total is $O(dK+MNh_\theta)$ for $h_\theta$ steps. The number of xApps affects only the first term.
+
+\paragraph{Two examples by hand.} Let $b=(0.65,0.50)$, $B=1$ and limits 0 and 1. The clipped total is $1.15>1$. No limit is active, so $(0.65-\theta)+(0.50-\theta)=1$ gives $\theta=0.075$ and $z=(0.575,0.425)$. Now raise the first lower limit to 0.60. The previous answer violates it, so $z_1=0.60$ and $z_2=1-0.60=0.40$. The second coordinate is interior, so $\theta=0.50-0.40=0.10$. The first has $\mu'_1=0.60-(0.65-0.10)=0.05\ge0$. All conditions hold, so $z=(0.60,0.40)$ is optimal.
+
+\section{Global optimality and uniqueness}
+
+The construction returns $z$ and the certificate
+\begin{equation}
+\theta\ge0,\qquad \mu'_i=\bigl[l_i-(b_i-\theta)\bigr]_+,\qquad \nu'_i=\bigl[(b_i-\theta)-r_i\bigr]_+,
+\end{equation}
+where $[y]_+=\max(y,0)$. These values satisfy~\eqref{eq:blockstat}, and each limit multiplier is positive only when its limit is active. The objective in~\eqref{eq:block} is half of $J_2$ up to a constant, so the multipliers of the original scale are
+\begin{equation}
+\lambda=2\theta,\qquad\mu=2\mu',\qquad\nu=2\nu' .
+\end{equation}
+
+\begin{theorem}\label{thm:global}
+A feasible $x^\star$ that satisfies~\eqref{eq:kktcompact} with nonnegative multipliers is the unique global minimizer of $J_2$ over $\F(v)$.
+\end{theorem}
+\begin{proof}
+Collect all inequalities as $Gx\le g$ with multipliers $\eta\ge0$. Stationarity reads $2(x^\star-b)=-G\T\eta$, and complementary slackness gives $\eta\T(Gx^\star-g)=0$. For any feasible $y$,
+\begin{align*}
+J_2(y)-J_2(x^\star)&=\norm{y-x^\star}_2^2+2(x^\star-b)\T(y-x^\star)\\
+&=\norm{y-x^\star}_2^2-\eta\T(Gy-Gx^\star)\\
+&=\norm{y-x^\star}_2^2+\eta\T(g-Gy)\ \ge\ \norm{y-x^\star}_2^2 .
+\end{align*}
+The right side is positive for every $y\ne x^\star$.
+\end{proof}
+
+The optimal action is unique, but the multipliers need not be. For $b=(1,0.3)$, $l=(0,0.2)$, $r=(0.6,1)$ and $B=0.8$, every $\theta\in[0.1,0.4]$ gives $z=(0.6,0.2)$. Implementations should therefore be compared by their actions and residuals, not by their multipliers.
+
+\section{Recursive feasibility}
+
+\begin{proposition}\label{prop:recursive}
+If the static limits are constant and the initial action satisfies them, $\F(v)$ is nonempty at every step.
+\end{proposition}
+\begin{proof}
+Suppose $v$ satisfies the static limits and the budgets. Then $x=v$ also satisfies them, and its movement is zero, so $v\in\F(v)$. The action executed next is an element of $\F(v)$ and satisfies the same static limits and budgets. The claim follows by induction.
+\end{proof}
+
+The proof also justifies the fallback in the control loop: if a solver fails, repeating the last action is always allowed. The fallback was never needed in the reported runs. The claim breaks if the operator lowers a budget during a run.

@@ -1,0 +1,33 @@
+\chapter{Introduction}
+
+\section{Background and motivation}
+
+The Open Radio Access Network (Open RAN) architecture separates the control software of a mobile network from its radio hardware. Control applications called \emph{xApps} run on the Near-Real-Time RAN Intelligent Controller (Near-RT RIC), which operates loops with periods between 10~ms and 1~s \cite{polese2023}. xApps may come from different vendors. One may try to raise throughput, another to save energy, and a third to protect a weaker service class.
+
+Since each xApp pursues its own goal, two xApps can request different values of the same control at the same time. The Near-RT RIC architecture specification calls this a \emph{direct conflict} and separates it from indirect conflicts, in which different controls affect the same metric \cite{etsi104301}. Previous work detects, profiles or predicts conflicts \cite{adamczyk2023,pacifista2025,zolghadr2024,alshami2026}, and resolves them with priorities \cite{adamczyk2023}, quality-of-service models \cite{wadud2024qacm,wadud2024case}, cost and benefit estimates \cite{wadud2026triage} or optimization over service targets \cite{xtruce2026}. Several of these methods need information about the internal objective or the performance model of each xApp. A vendor may not disclose that information. This report therefore treats every xApp as a black box: only its request is visible.
+
+\section{Problem statement}
+
+At each control step, several xApps request a complete resource allocation for the same base stations. The network can execute only one. We look for a single physically feasible action that reconciles the requests. We do not maximize capacity directly; the effect on the network is measured afterwards by a separate radio model.
+
+Two simple rules show why this needs care. Executing the request of the highest-priority xApp ignores all others and offers no protection if that xApp fails. Averaging the requests can violate a shared budget, because feasible and infeasible requests are mixed, and it lets every faulty request pull on the result. A useful method must respect the limits by construction and have a stated reason for the compromise it selects.
+
+\section{Research questions and objectives}
+
+\begin{enumerate}
+\item How can direct xApp conflicts be formulated as a linear program and as a quadratic program under the same physical constraints?
+\item How can the mathematical properties and the solutions of both programs be derived and verified?
+\item How do the two programs compare under faulty requests, under different traffic loads, in wireless performance and in computational cost?
+\end{enumerate}
+
+\section{Contributions and organization}
+
+The contributions of this project are:
+\begin{itemize}
+\item one normalized feasible set, built from five groups of physical limits, that is shared by all methods;
+\item an exact linear program for weighted absolute disagreement, with a deterministic tie rule and a proof of a conditional robustness bound;
+\item an analytical solution of the squared-disagreement program from its Karush--Kuhn--Tucker (KKT) conditions, checked against a general solver;
+\item a reproducible simulated comparison over 2,820 runs, including results that do not favour either method.
+\end{itemize}
+
+Chapter~\ref{ch:system} describes the system and its notation. Chapter~\ref{ch:formulation} formulates both programs and Chapter~\ref{ch:theory} analyses them. Chapter~\ref{ch:method} describes the simulation, Chapter~\ref{ch:results} presents the results, and Chapters~\ref{ch:limits} and~\ref{ch:conclusion} state limitations and conclusions. A supplementary comparison, done after the main study was frozen, is reported separately in Appendix~\ref{app:extra}.

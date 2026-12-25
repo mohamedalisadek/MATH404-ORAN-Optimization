@@ -1,0 +1,110 @@
+\chapter{System Model}
+\label{ch:system}
+
+\section{Architecture and information flow}
+
+Figure~\ref{fig:architecture} shows one control step. The xApps observe the network and send requests. The arbiter combines them with the operator weights, the physical limits and the last executed action, and returns one feasible action. The radio model then evaluates that action. The executed action is fed back because it determines how far the next action may move. Traffic and channel gains are external: they do not depend on the chosen method. The performance results are never fed back into the optimization objective.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[font=\small,>={Stealth[length=5pt]},
+ b/.style={draw,align=center,minimum height=9mm,inner xsep=6pt},
+ g/.style={b,fill=black!8}]
+\node[b](x1){Throughput xApp};
+\node[b,below=3mm of x1](x2){Energy xApp};
+\node[b,below=3mm of x2](x3){Fairness xApp};
+\node[g,right=22mm of x2,minimum height=22mm,minimum width=30mm](arb){\textbf{Arbiter}\\LP or QP\\over $\F(v)$};
+\node[b,right=16mm of arb](net){Radio model};
+\node[b,right=12mm of net](kpi){Performance\\metrics};
+\node[b,above=9mm of arb](w){Weights $w$, limits};
+\node[b,above=9mm of net](tr){Traffic and\\channel traces};
+\draw[->](x1.east)--node[above,sloped,pos=.55]{$a_1$}(arb.150);
+\draw[->](x2)--node[above]{$a_2$}(arb);
+\draw[->](x3.east)--node[below,sloped,pos=.55]{$a_3$}(arb.210);
+\draw[->](w)--(arb);
+\draw[->](arb)--node[above]{$x_t$}(net);
+\draw[->](tr)--(net);
+\draw[->](net)--(kpi);
+\coordinate(low)at($(arb.south)+(0,-9mm)$);
+\draw[->]($(arb.east)!.45!(net.west)$)|-node[pos=.75,below]{last executed action $v=x_{t-1}$}(low)--(arb.south);
+\draw[->,dashed](tr.north)--++(0,13mm)-|node[pos=.25,above]{observations}(x1.north);
+\end{tikzpicture}
+\caption{Information flow in one control step. The dashed line is visible to the xApps only. The arbiter never receives traffic, channel gains or performance metrics.}
+\label{fig:architecture}
+\end{figure}
+
+\section{Network dimensions and notation}
+
+There are $M$ cells with $N$ slices each and $K$ xApps. Let $q=MN$ and $d=2q$. The physical action $u\in\R^d$ contains all transmit powers in watts, followed by all bandwidth shares, each ordered by cell and then by slice. The normalized action $x\in\R^d$ has the same order. For one cell with two slices, $u=(p_1,p_2,s_1,s_2)\T$. A request $a_k\in\R^d$ is a complete normalized action. Requests are data, not decision variables, and they may violate a shared budget. Table~\ref{tab:notation} lists the main symbols.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Main symbols.}
+\label{tab:notation}
+\begin{tabularx}{\linewidth}{@{}llL@{}}
+\toprule
+Symbol & Size & Meaning\\
+\midrule
+$M,N,K$ & scalars & Cells, slices per cell, xApps\\
+$q=MN,\ d=2q$ & scalars & Slices in total, entries of one action\\
+$p_{mn},\ s_{mn}$ & scalars & Transmit power (W) and bandwidth share of slice $n$ in cell $m$\\
+$x,\ v$ & $d$ & Normalized action and last executed action\\
+$a_k,\ U=[a_1\cdots a_K]$ & $d,\ d\times K$ & Request of xApp $k$ and all requests\\
+$w$ & $K$ & Operator weights, $w_k>0$, $\sum_kw_k=1$\\
+$b=Uw$ & $d$ & Weighted mean of the requests\\
+$l,\ r$ & $d$ & Effective lower and upper limits\\
+$A,\ h$ & $2M\times d,\ 2M$ & Budget rows and budget values\\
+$\alpha$ & scalar & Total weight of the faulty xApps\\
+$\theta$ & scalar & Shift applied to one budget block\\
+$\lambda,\mu,\nu$ & & Budget, lower-limit and upper-limit multipliers\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Normalization and parameters}
+
+Watts and shares cannot be compared directly: a change of 5 would be large for one and impossible for the other. Each power is therefore mapped to its position in the allowed range,
+\begin{equation}
+x^p_{mn}=\frac{p_{mn}-P_{\min}}{P_{\max}-P_{\min}},\qquad x^s_{mn}=s_{mn},
+\label{eq:normalize}
+\end{equation}
+with the inverse
+\begin{equation}
+p_{mn}=P_{\min}+(P_{\max}-P_{\min})\,x^p_{mn},\qquad s_{mn}=x^s_{mn}.
+\label{eq:denormalize}
+\end{equation}
+This choice makes a change of 5~W, one fifth of the power range, as important as a change of 0.2 in bandwidth share. It is a modelling assumption. It does not mean that both changes have the same effect on users.
+
+Table~\ref{tab:params} lists the configuration used throughout. The values are illustrative scenario settings, not measurements.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Verified configuration (\file{core/default\_config.m}).}
+\label{tab:params}
+\begin{tabularx}{\linewidth}{@{}Lll@{}}
+\toprule
+Parameter & Physical value & Normalized value\\
+\midrule
+Slices per cell $N$ & 2 & \\
+Power range $[P_{\min},P_{\max}]$ & 5 to 30 W & 0 to 1\\
+Power budget per cell $P_{\mathrm{tot}}$ & 40 W & $B_p=1.2$\\
+Minimum shares $s_{\min}$ & 0.15, 0.20 & 0.15, 0.20\\
+Bandwidth budget per cell & 1 & $B_s=1$\\
+Largest power step $\Delta_p$ & 12 W & $\delta_p=0.48$\\
+Largest share step $\Delta_s$ & 0.35 & $\delta_s=0.35$\\
+Weights: throughput, energy, fairness & 0.40, 0.35, 0.25 & \\
+Control interval & 0.1 s & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Information access and assumptions}
+
+The arbiter sees the requests, the weights, the limits and the last executed action. It does not see traffic, channel gains, fault labels or any xApp objective. The analysis uses these assumptions:
+\begin{itemize}
+\item every xApp requests every control, and all slices are active, so powers have a positive floor;
+\item static limits stay constant during a run, and the initial action is feasible;
+\item power and bandwidth have separate budgets in each cell, and no constraint couples them;
+\item budgets are inequalities, so capacity may remain unused;
+\item ties between equally good actions are resolved by a fixed deterministic rule.
+\end{itemize}

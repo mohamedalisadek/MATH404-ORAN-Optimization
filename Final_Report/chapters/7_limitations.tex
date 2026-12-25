@@ -1,0 +1,16 @@
+\chapter{Limitations and Future Work}
+\label{ch:limits}
+
+\paragraph{Simulated xApps.} The three xApps follow simple rules written for this project, and their weights are known. No vendor objective, interface or standard message format was tested. In the main study only one xApp fails, and only by asking for more. The supplementary study adds other faults, but these last a single step and take extreme values.
+
+\paragraph{Simplified radio model.} The model uses one receiver per slice, Shannon capacity, evenly spread power and continuous bandwidth shares. It omits scheduling, coding, mobility and latency. A minimum share does not guarantee the delay of a low-latency service. The performance figures describe this model and not a real network.
+
+\paragraph{Normalization.} Mapping each control to a unit range decides implicitly how watts are weighed against bandwidth. Other scales would change the results of both methods.
+
+\paragraph{Robustness of the absolute loss.} Theorem~\ref{thm:robust} holds for one step, for faulty weight below one half, and gives exact protection only if the healthy xApps agree on a feasible action. When they disagree, the action stays between their requests in free coordinates, but it can move within that range. In a closed loop the clean and the faulty run develop different histories, which the theorem does not cover. At exactly one half the outcome depends on the tie rule and on a tolerance of $10^{-8}$.
+
+\paragraph{Squared loss.} Every faulty request pulls on the QP, however small its weight. The analytical solution also relies on separate power and bandwidth budgets. A limit on power per hertz would couple the two and would require a new derivation, as would the one-stage tie rule and the price method of the LP.
+
+\paragraph{Timing and statistics.} The timing results come from ordinary computers with 3 seeds, so the tail values are indicative only. Eighteen solver calls missed the interval while the computer was shared. The base and light parts were not repeated after the precision fix of the QP solver, although their saved results already met the target. The weight sweep uses one cell and 10 seeds.
+
+\paragraph{Future work.} The next steps are recorded traffic, a standard-based radio simulator, more fault types and coupled constraints. Two extensions were considered in the design phase and were neither implemented nor evaluated here. The first adds a penalty on movement to the quadratic objective. The second uses binary variables to exclude individual xApps, which leads to a mixed-integer program. A version of the LP that also rewards the use of free bandwidth is a third candidate, since the diagnostic of Section~\ref{sec:techniques} suggests that it could recover most of the lost throughput. It would need its own robustness analysis.
