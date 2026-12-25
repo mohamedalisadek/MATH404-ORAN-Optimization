@@ -14,7 +14,7 @@
 
 In multi-vendor 5G Open RAN deployments, independent **xApps** running on the Near-Real-Time RIC propose conflicting transmit powers and bandwidth shares while keeping their internal objectives proprietary. We formulate a strictly **black-box conflict arbiter** that observes only xApp proposals, operator weights, physical limits (`C1–C5`), and the previous executed action—comparing **weighted $\ell_1$ Linear Programming (LP)** against **pure weighted $\ell_2^2$ Quadratic Programming (QP)** using both MATLAB routines and exact, toolbox-free analytical solvers.
 
-> **Core takeaway:** Once disjoint per-cell budget structure is exploited analytically, **both LP (`0.30–0.44 ms`) and QP (`0.17–0.21 ms`) solve in under `0.5 ms`**. The choice is a risk-profile decision: **LP** guarantees strict containment inside the healthy request range below $\alpha = 0.5$ (`0.000` excursion across 720 fault runs) at the cost of a breakdown cliff above `0.5` and ~5% lower congestion throughput (91% caused by ~10% unassigned bandwidth), whereas **QP** provides smooth, unique, full-band utilization (`1.00`) while responding proportionally to every faulty request.
+> **Core finding:** Once disjoint per-cell budget structure is exploited analytically, **both LP (`0.30–0.44 ms`) and QP (`0.17–0.21 ms`) solve in under `0.5 ms`**. Choosing between them is a risk-profile decision rather than a speed trade-off: **LP** enforces strict healthy-range containment below $\alpha = 0.5$ (`0.000` excursion across 720 fault runs) at the cost of a breakdown cliff above `0.5`, tie-rule fault memory at `0.5`, and ~5% lower congestion throughput (91% explained by ~10% unassigned bandwidth); **QP** delivers smooth, unique, full-band utilization (`1.00`) while remaining proportionally sensitive to every faulty request.
 
 ---
 
@@ -33,14 +33,42 @@ In multi-vendor 5G Open RAN deployments, independent **xApps** running on the Ne
 
 ## Visual Highlights
 
-### 1. Sharp $\alpha = 0.5$ Robustness Threshold (Theory vs. Measured)
-![Theoretical and measured LP vs QP fault-weight sweep](oran_blackbox_arbiter/results/B/fault_sweep.png)
+### 1. Closed-Loop Fault-Weight Sweep ($\alpha = 0.5$ Breakdown Cliff)
+*LP stays flat below $\alpha = 0.5$ and snaps to the faulty xApp above $0.5$ (with $25\times$ tie-rule fault memory at exactly $0.5$ under congestion); QP shifts smoothly everywhere.*
 
-### 2. Closed-Loop Fault-Weight Sweep & Tie-Rule Memory at $\alpha = 0.5$
-![Closed-loop and single-step deviation against faulty xApp weight](oran_blackbox_arbiter/results/A/full/weights.png)
+![Peak deviation against faulty xApp weight under congestion and light traffic](Final_Report/figures/readme/weights.png)
 
-### 3. QP–KKT Precision Fix (`1.5e-6 → 5.6e-9`) & Isolated Full-Loop Step Timing
-![QP vs KKT action discrepancy before/after fix and isolated loop timing](oran_blackbox_arbiter/results/verification/verification_summary.png)
+### 2. Bidirectional 6-Fault Robustness Across All xApps (6,720 Runs)
+*Across all six extreme faults (`1` and `0` on Throughput, Energy, and Fairness), LP achieves the lowest worst-case shift in 30/30 seeds and never exits the healthy request interval (`0.000`).*
+
+![Peak deviation for one-step faults of each xApp in both directions](Final_Report/figures/readme/extra_faults.png)
+
+### 3. Clean Wireless Performance Under Congestion
+*LP has the lowest control churn (TV) and highest Jain fairness, while QP serves 4.9–5.5% more traffic because LP leaves ~10% of the band unassigned (`lp_fill` recovers 91% of that gap).*
+
+![Clean wireless KPIs under congestion for 1 and 3 cells](Final_Report/figures/readme/kpi.png)
+
+### 4. QP–KKT Precision Fix (`1.5e-6 → 5.6e-9`) & Isolated Full-Loop Timing
+*Every step stays well below the 100 ms Near-RT RIC interval (`0/120,000` misses); analytical solvers cut latency by 10–55× without the Optimization Toolbox.*
+
+![QP vs KKT discrepancy before/after fix and isolated full-loop step timing](oran_blackbox_arbiter/results/verification/verification_summary.png)
+
+---
+
+## Practical Implications & Operator Decision Matrix
+
+- **Structure beats generic solvers:** Exploiting disjoint per-cell budgets makes both LP (`solve_lp_price`) and QP (`solve_kkt`) self-certifying and `< 0.5 ms`, eliminating solver latency as a barrier to $\ell_1$.
+- **Tie-breaking alters closed-loop physics:** At $\alpha = 0.5$, LP's minimum-movement tie rule creates persistent fault memory ($25\times$ higher mean deviation under congestion than a single step).
+- **The cost of strict KPI-blindness:** Minimizing action-space disagreement gives zero reward for allocating slack bandwidth; `lp_fill` proves idle spectrum drives 91% of LP's congestion throughput shortfall.
+- **Layered O-RAN role:** A sub-millisecond black-box convex arbiter is ideal as the vendor-agnostic **inner-loop direct-conflict & safety layer**, complemented at slower timescales by profiling/GNN/KPI supervisors (PACIFISTA, QACM, xTRUCE, GRAPHICA) for indirect conflicts.
+
+| Deployment Priority / Regime | Recommended Arbiter | Evidence-Backed Rationale | Key Operational Guardrail |
+|---|---|---|---|
+| Untrusted third-party xApps / fault containment | **LP (`solve_lp_price`)** | `0.000` healthy-range excursion (720 runs); lowest worst-case shift (`0.226`/`0.187`) & lowest TV | Enforce strict weight governance ($\alpha < 0.5$; avoid $\alpha = 0.5$) |
+| Trusted xApps & peak congestion throughput | **QP (`solve_kkt`)** | Full band utilization (`1.00`), 4.9–5.5% higher served traffic, unique smooth response | Every faulty or biased request pulls proportionally |
+| Single primary xApp requires $w \ge 0.5$ | **QP (`solve_kkt`)** | Smooth sensitivity without LP's sharp cliff above `0.5` | Monitor high-weight xApp for silent drift |
+| Lightweight edge RIC (no solver toolbox) | **Either analytical solver** | Both run in `0.17–0.44 ms` with runtime duality/KKT self-certification | Requires disjoint per-cell power & bandwidth budgets |
+| Coupled constraints (e.g., PSD limit $p/s \le c$) | **General LP / QP** | Disjoint block separability breaks; `linprog`/`quadprog` handle arbitrary linear couplings | Budget higher runtime & tighter tolerances |
 
 ---
 
