@@ -178,14 +178,15 @@ All targets are lowered by the same amount $\theta$, and each stops at its own l
 \begin{figure}[!htb]
 \centering
 \begin{tikzpicture}
-\begin{axis}[width=.72\linewidth,height=5.4cm,axis lines=left,xmin=0,xmax=.62,ymin=.5,ymax=1.24,xlabel={Shift $\theta$},ylabel={Block total $S(\theta)$},xtick={0,.05,.1,.2,.3,.4,.5},xticklabels={0,0.05,0.1,0.2,0.3,0.4,0.5},ytick={.6,.8,1,1.15},clip=false,tick label style={font=\small},label style={font=\small}]
-\addplot[black,thick]coordinates{(0,1.15)(.05,1.05)(.5,.6)(.6,.6)};
-\addplot[black,dashed]coordinates{(0,1)(.6,1)};
-\addplot[only marks,mark=*,mark size=2.4pt]coordinates{(.1,1)};
-\draw[dotted](axis cs:.1,.5)--(axis cs:.1,1);
-\node[font=\small,anchor=north east]at(axis cs:.097,.985){$\theta=0.10$};
-\node[font=\small,anchor=south west]at(axis cs:.40,1.0){budget $B=1$};
-\draw(axis cs:.055,1.055)--(axis cs:.115,1.135);\node[font=\small,anchor=west]at(axis cs:.115,1.14){first share reaches its limit 0.60};
+\begin{axis}[width=.72\linewidth,height=5.4cm,axis lines=left,xmin=0,xmax=.62,ymin=.5,ymax=1.24,xlabel={Shift $\theta$},ylabel={Block total $S(\theta)$},xtick={0,.05,.1,.2,.3,.4,.5},xticklabels={0,0.05,0.1,0.2,0.3,0.4,0.5},ytick={.6,.8,1,1.15},clip=false,tick label style={font=\small},label style={font=\small},ymajorgrids=true,grid style={prislate!22,line width=.4pt}]
+\addplot[lpnavy,very thick]coordinates{(0,1.15)(.05,1.05)(.5,.6)(.6,.6)};
+\addplot[qpcoral,thick,dashed]coordinates{(0,1)(.6,1)};
+\addplot[only marks,mark=*,mark size=2.8pt,color=qpcoral]coordinates{(.1,1)};
+\addplot[only marks,mark=o,mark size=2.6pt,color=kktteal,thick]coordinates{(.05,1.05)};
+\draw[dotted,qpcoral,thick](axis cs:.1,.5)--(axis cs:.1,1);
+\node[font=\small\bfseries,color=qpcoral,anchor=north east]at(axis cs:.097,.985){$\theta=0.10$};
+\node[font=\small,color=qpcoral,anchor=south west]at(axis cs:.40,1.0){budget $B=1$};
+\draw[kktteal,thick](axis cs:.055,1.055)--(axis cs:.115,1.135);\node[font=\small,color=kktteal!85!black,anchor=west]at(axis cs:.115,1.14){first share reaches its limit 0.60};
 \end{axis}
 \end{tikzpicture}
 \caption{Block total for $b=(0.65,0.50)$, $l=(0.60,0)$, $r=(1,1)$ and $B=1$. The slope halves when the first coordinate reaches its lower limit.}

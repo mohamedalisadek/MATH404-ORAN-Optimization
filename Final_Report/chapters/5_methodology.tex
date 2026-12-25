@@ -13,17 +13,21 @@ as Figure~\ref{fig:overlap} illustrates. Each slice spreads its power evenly ove
 \begin{figure}[!htb]
 \centering
 \begin{tikzpicture}[x=9.5cm,font=\small]
-\foreach \y/\n in {1.1/Cell 1,0/Cell 2}{\node[anchor=east]at(-.02,\y+.3){\n};\draw(0,\y)rectangle(1,\y+.6);}
-\fill[black!18](0,1.1)rectangle(.5,1.7);\draw(0,1.1)rectangle(.5,1.7);\draw(.5,1.1)rectangle(.8,1.7);
-\draw(0,0)rectangle(.35,.6);\fill[black!18](.35,0)rectangle(.75,.6);\draw(.35,0)rectangle(.75,.6);
-\node at(.25,1.4){slice $i$};\node at(.65,1.4){slice 2};\node at(.9,1.4){idle};
-\node at(.175,.3){slice 1};\node at(.6,.3){slice $j$};\node at(.875,.3){idle};
-\draw[dashed](.35,-.1)--(.35,1.9);\draw[dashed](.5,-.1)--(.5,1.9);
-\draw[<->](.35,1.98)--node[above]{$o_{ij}$}(.5,1.98);
-\draw[->](0,-.45)--(1.05,-.45)node[right]{band};
-\foreach\v/\t in{0/0,.5/0.5,1/1}\draw(\v,-.4)--(\v,-.5)node[below]{\t};
+\foreach \y/\n in {1.1/Cell 1,0/Cell 2}{\node[anchor=east]at(-.02,\y+.3){\n};\draw[prislate,line width=.7pt](0,\y)rectangle(1,\y+.6);}
+\fill[lpnavy!22](0,1.1)rectangle(.5,1.7);\draw[lpnavy,thick](0,1.1)rectangle(.5,1.7);
+\fill[prislate!10](.5,1.1)rectangle(.8,1.7);\draw[prislate,line width=.7pt](.5,1.1)rectangle(.8,1.7);
+\fill[prislate!10](0,0)rectangle(.35,.6);\draw[prislate,line width=.7pt](0,0)rectangle(.35,.6);
+\fill[kktteal!22](.35,0)rectangle(.75,.6);\draw[kktteal,thick](.35,0)rectangle(.75,.6);
+\fill[qpcoral!28](.35,1.1)rectangle(.5,1.7);
+\fill[qpcoral!28](.35,0)rectangle(.5,.6);
+\node[color=lpnavy!85!black] at(.22,1.4){slice $i$};\node[color=prislate!85!black] at(.65,1.4){slice 2};\node[color=prislate] at(.9,1.4){idle};
+\node[color=prislate!85!black] at(.175,.3){slice 1};\node[color=kktteal!85!black] at(.58,.3){slice $j$};\node[color=prislate] at(.875,.3){idle};
+\draw[dashed,qpcoral,thick](.35,-.1)--(.35,1.9);\draw[dashed,qpcoral,thick](.5,-.1)--(.5,1.9);
+\draw[<->,qpcoral,thick](.35,1.98)--node[above,color=qpcoral]{\textbf{$o_{ij}$}}(.5,1.98);
+\draw[->,prislate,thick](0,-.45)--(1.05,-.45)node[right,black]{band};
+\foreach\v/\t in{0/0,.5/0.5,1/1}\draw[prislate](\v,-.4)--(\v,-.5)node[below,black]{\t};
 \end{tikzpicture}
-\caption{Bandwidth intervals in two cells. Only the overlapping part of slice $j$ interferes with slice $i$.}
+\caption{Bandwidth intervals in two cells. Only the overlapping part $o_{ij}$ (shaded in red) of slice $j$ interferes with slice $i$.}
 \label{fig:overlap}
 \end{figure}
 
@@ -131,3 +135,35 @@ A spike lasts one step, so its mean deviation shrinks as $T$ grows. Spikes are t
 Tables show means over seeds. Comparisons between LP and QP are paired by seed, and we state in how many seeds the sign was the same. Solver time covers input checks, assembly, all solves and the self-check. Loop time covers the complete step, including the radio model. Every method first runs up to 50 untimed steps.
 
 The code, member reports and result files are in the project repository \cite{repo}. The saved summaries in \file{results/A/full} were produced by Member~A with MATLAB R2026a. The files in \file{results/verification} come from a later re-run on a second computer after a precision fix described in Section~\ref{sec:verification}. Appendix~\ref{app:repro} lists the commands and the source file of every table and figure.
+
+\section{Implementation architecture and numerical engineering}
+\label{sec:implementation}
+
+The MATLAB codebase in \file{oran\_blackbox\_arbiter/} is partitioned into five isolated directories so that the black-box boundary of Figure~\ref{fig:architecture} is enforced structurally rather than by convention (Table~\ref{tab:modules}). Every arbiter implements a single interface, \file{sol = solve\_xxx(U\_prop, w, u\_prev, cfg)}, receiving only normalized proposals, operator weights, the previous executed action and the consolidated constraint structure \file{cfg.con}. Channel gains, traffic demand, fault flags and radio metrics are never passed into any solver.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Modular repository architecture enforcing black-box isolation.}
+\label{tab:modules}
+\begin{tabularx}{\linewidth}{@{}P{2.6cm}P{4.4cm}L@{}}
+\toprule
+Directory & Key files & Responsibility\\
+\midrule
+\file{core/} & \file{default\_config.m}, \file{build\_constraints.m}, \file{run\_case.m}, \file{check\_action.m} & Shared configuration, constraint assembly, closed-loop execution, external feasibility audit and baseline projection\\
+\file{lp/} & \file{solve\_lp.m}, \file{solve\_lp\_price.m}, \file{lp\_cost.m} & Three-stage \file{linprog} arbiter and toolbox-free dual budget-price arbiter with input validation\\
+\file{qp/} & \file{solve\_qp.m}, \file{solve\_kkt.m}, \file{project\_blocks.m} & Pure \file{quadprog} arbiter, analytical KKT clipping/bisection solver and primal--dual residual check\\
+\file{radio/} & \file{make\_trace.m}, \file{evaluate\_radio.m} & Exogenous per-seed traffic/gain generation and multi-cell overlapping-band Shannon evaluator\\
+\file{experiments/} & \file{compare\_case.m}, \file{lp\_fill.m}, \file{simple\_rule.m} & Supplementary bidirectional fault suite, bandwidth-fill diagnostic and literature decision rules\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Runtime safety and determinism.} At every control step, \file{core/run\_case.m} audits the returned action through an independent feasibility checker (\file{core/check\_action.m}) against \file{cfg.con} with tolerance $10^{-8}$. If a solver ever reports failure or breaks a limit, the loop logs the event and executes the recursive-feasibility fallback $x_t=x_{t-1}$ (Proposition~\ref{prop:recursive}); no fallback was triggered across any reported run. Exogenous traces use isolated local \file{RandStream} objects per seed, guaranteeing that reordering or adding methods never perturbs channel or demand draws.
+
+\paragraph{Numerical tolerance engineering and self-certification.} Two implementation findings directly shaped the solver code:
+\begin{itemize}
+\item \emph{LP tie-stage separation.} In \file{lp/solve\_lp.m}, keeping the lexicographic tie slack ($10^{-8}$) two orders of magnitude above \file{linprog}'s internal tolerance ($10^{-10}$) is essential. During development, setting both to $10^{-9}$ caused \file{linprog} to report Stage~3 as falsely infeasible in 3 of 700 tie-heavy problems; widening the slack to $10^{-8}$ eliminated false infeasibilities across 2,000 further cases.
+\item \emph{Self-certifying analytical solvers.} Both analytical routines verify optimality inside every call without trusting external code: \file{solve\_lp\_price.m} rejects any solution whose duality gap or primal residual exceeds $10^{-9}$, while \file{solve\_kkt.m} evaluates full primal, dual, stationarity and complementarity residuals on every problem (and lifts them back to the original 5-group constraints in \file{tests/test\_C.m}).
+\end{itemize}
+
+\paragraph{Multi-oracle verification workflow.} Module correctness was established across three independent layers: closed-form hand fixtures (Section~\ref{sec:verification}), solver-free mathematical oracles (exhaustive discrete-grid search for LP, exact dual lower bounds, and Python/SciPy active-face enumeration for KKT), and cross-solver/cross-environment validation across MATLAB R2024b and R2026a on separate machines.

@@ -275,4 +275,39 @@ Energy xApp excluded & 0.346 & 0.314 & 1.822 & no\\
 
 \paragraph{Origin of the throughput gap.} The row ``LP with bandwidth fill'' takes the LP action and distributes the unassigned bandwidth in proportion to its shares. This closes 91\% of the gap to the QP, for one and for three cells. The unassigned bandwidth is therefore the main reason for the lower throughput of the LP. The filled action is a diagnostic. It no longer minimizes $J_1$, and it can leave the healthy range.
 
-\paragraph{Synthesis.} All methods stayed feasible. The LP offers a provable rule for faults below half of the weight, small control movement and the best worst case over the faults tested. It pays with a sudden change above one half, memory at exactly one half and about 5\% less served traffic under congestion. The QP responds gradually, has a unique solution, is simple to compute and uses the full band under congestion. In return, every request pulls on it, faulty or not. Which one is preferable depends on the traffic and on the faults expected. The data do not support a universal winner.
+\section{Discussion: mechanisms, trade-offs, and practical implications}
+\label{sec:discussion}
+
+Taken together, Sections~\ref{sec:verification}--\ref{sec:techniques} overturn two common expectations about $\ell_1$ versus $\ell_2^2$ arbitration: that LP is inherently slow compared to QP, and that LP is unconditionally more robust. Below we synthesize the underlying mechanisms and their engineering implications for Open RAN conflict management.
+
+\paragraph{1. Reconciling robustness theory with closed-loop dynamics.}
+A naive reading of Theorem~\ref{thm:robust} suggests that the LP should show zero deviation whenever $\alpha<\tfrac12$. The integrated experiments clarify the exact operational boundary of that guarantee. Because realistic multi-vendor xApps pursue conflicting goals, healthy requests rarely coincide; a faulty xApp with $\alpha<\tfrac12$ can therefore shift the weighted median from one healthy proposal to another (Table~\ref{tab:step}). On individual faults where the QP is already pinned against a tight budget face—such as an energy spike under congestion—the QP can even move less than the LP (Table~\ref{tab:faults}). Across all six bidirectional faults, however, the LP strictly satisfies the containment guarantee of Proposition~\ref{prop:bracket}: its excursion outside the healthy request range was \emph{exactly zero} in all 720 LP fault runs (even under active budgets), giving it the smallest worst-case shift in every seed (0.226 vs.\ 0.302 under congestion; 0.187 vs.\ 0.207 under light traffic). Conversely, at the exact breakdown point $\alpha=0.5$, the LP's Stage-2 minimum-movement tie rule interacts with closed-loop state feedback to create fault memory (25$\times$ larger mean deviation under congestion than a single step). Thus, in receding-horizon LP control, tie-breaking is not a harmless numerical detail—it defines a dynamic state-persistence policy.
+
+\paragraph{2. The quantifiable price of strict KPI-blindness.}
+Strict black-box isolation prevents vendor lock-in and avoids non-convex radio modeling, but our experiments measure its exact performance cost. Under congestion, the LP leaves roughly 10\% of the cell bandwidth unassigned simply because the fairness xApp is the weighted median share ($0.9025$) and $J_1$ assigns zero value to utilizing slack spectrum. The \file{lp\_fill} ablation proves that this single mechanism accounts for 91\% of the LP's 4.9--5.5\% throughput shortfall relative to the QP. In contrast, the QP's weighted average mixes in the higher throughput proposal, hits the share budget and projects onto full utilization ($1.00$). Recovering that idle bandwidth inside an $\ell_1$-type arbiter without sacrificing the healthy-range containment property remains an open mathematical design problem.
+
+\paragraph{3. Separating loss properties from solver artifacts.}
+Using general-purpose MATLAB routines, the LP appeared 5--12$\times$ slower than the QP and experienced a 153~ms outlier in the supplementary benchmark. Deriving \file{solve\_lp\_price.m} from LP strong duality proves that this latency gap was an artifact of solving three general epigraph LPs via \file{linprog}, not an intrinsic cost of the $\ell_1$ loss. Exploiting the $2M$ disjoint budget blocks reduces both arbiters to self-certifying, toolbox-free algorithms running in 0.17--0.44~ms—two orders of magnitude below the 100~ms control interval and even well inside the 10~ms lower edge of the Near-RT RIC loop \cite{polese2023}. At the same time, the \file{quadprog} precision episode (Section~\ref{sec:verification}) shows that generic solvers can hide curvature-induced primal drift ($\sim\!\sqrt{\Delta J/2}$) near barely active constraints unless tolerances and Hessian storage are engineered carefully.
+
+\paragraph{4. Realism of the black-box assumption and layered O-RAN positioning.}
+In commercial multi-vendor Open RAN deployments, independent xApp vendors ship compiled policies or reinforcement-learning weights and rarely expose internal reward functions or utility gradients. A strictly black-box arbiter is therefore highly realistic for runtime mediation over E2 control messages: it requires no joint retraining, no offline combinatorial profiling (as in PACIFISTA \cite{pacifista2025}) and no internal QoS models or service-target hierarchies (as in QACM \cite{wadud2024qacm} or xTRUCE \cite{xtruce2026}). At the same time, pure action-space arbitration is limited by design to \emph{direct} conflicts on shared control vectors and cannot detect indirect or implicit parameter couplings. The most realistic deployment architecture is therefore layered: a fast ($<1$~ms), deterministic black-box LP or QP arbiter serving as the inner-loop safety and direct-conflict resolver, supervised at slower timescales by graph-based detectors \cite{zolghadr2024,alshami2026}, deployment profilers \cite{pacifista2025} or KPI-aware weight tuners \cite{wadud2024qacm,xtruce2026}.
+
+\paragraph{5. Operational decision matrix.}
+Because the empirical evidence does not support a universal winner, Table~\ref{tab:decision} translates our verified findings into actionable selection criteria for an Open RAN operator.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Operational decision matrix for selecting a black-box conflict arbiter.}
+\label{tab:decision}
+\begin{tabularx}{\linewidth}{@{}P{3.1cm}P{3.1cm}P{4.3cm}L@{}}
+\toprule
+Deployment priority or regime & Recommended arbiter & Evidence-backed rationale & Key operational guardrail\\
+\midrule
+Untrusted third-party xApps / fault containment & LP (\file{solve\_lp\_price}) & 0.000 excursion outside healthy range across 720 runs; smallest worst-case shift (0.226 / 0.187) and lowest TV & Enforce strict weight governance ($\alpha<0.5$; avoid $\alpha=0.5$ tie memory)\\
+Trusted xApps and peak congestion throughput & QP (\file{solve\_kkt}) & Full bandwidth utilization (1.00), 4.9--5.5\% higher served traffic, unique smooth response & Every faulty or biased request pulls the action proportionally\\
+Single primary xApp requires weight $w\ge0.5$ & QP (\file{solve\_kkt}) & Smooth proportional sensitivity without LP's sharp cliff above 0.5 & Monitor high-weight xApp for silent drift\\
+Lightweight edge RIC (no solver toolbox) & Either analytical solver & Both run in 0.17--0.44~ms with runtime duality/KKT self-certification & Requires disjoint per-cell power and bandwidth budgets\\
+Coupled constraints (e.g.\ PSD limit $p/s\le c$) & General LP / QP (\file{linprog}, \file{quadprog}) & Disjoint block separability breaks; general solvers handle arbitrary linear couplings & Allocate larger compute budget and tighten primal/step tolerances\\
+\bottomrule
+\end{tabularx}
+\end{table}

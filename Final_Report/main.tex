@@ -45,10 +45,16 @@
 \DeclareMathOperator{\clip}{clip}
 \DeclareMathOperator*{\argmin}{arg\,min}
 \newcommand{\file}[1]{{\small\ttfamily #1}}
-\newcommand{\supply}[1]{\textbf{[TEAM TO SUPPLY: #1]}}
 \newcolumntype{L}{>{\raggedright\arraybackslash}X}
 \newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
 \graphicspath{{figures/}}
+
+% Cohesive colorblind-safe academic palette for figures and diagrams
+\definecolor{lpnavy}{HTML}{1B4F72}
+\definecolor{qpcoral}{HTML}{C0392B}
+\definecolor{kktteal}{HTML}{148F77}
+\definecolor{avgamber}{HTML}{CA6F1E}
+\definecolor{prislate}{HTML}{5D6D7E}
 
 \begin{document}
 
@@ -63,18 +69,19 @@ A Comparative Study of Linear and Quadratic Programming\par}
 \vspace{2.6cm}
 \begin{tabular}{@{}lll@{}}
 \toprule
-Role & Name & Student ID\\
+Name & Student ID & Major\\
 \midrule
-A, system and experiments & \supply{name} & \supply{ID}\\
-B, linear programming & Mohammed Ashraf & \supply{ID}\\
-C, quadratic programming & \supply{name} & \supply{ID}\\
-D, wireless model & \supply{name} & \supply{ID}\\
+Mohammed Ali & 202200594 & CIE\\
+Marwan Bassem & 202200776 & CIE\\
+Mohammed Ashraf & 202200595 & CIE\\
+Ahmed Amgad & 202200393 & CIE\\
+Ahmed Essam & 202301992 & CIE\\
 \bottomrule
 \end{tabular}
 \vfill
-{\large Instructor: \supply{name}\par}
+{\large Instructor: Professor Ahmed Abdelsamea\par}
 \vspace{4pt}
-{\large Date: \supply{submission date}\par}
+{\large Date: December 26, 2026\par}
 \end{titlepage}
 
 \pagenumbering{roman}
@@ -92,6 +99,9 @@ D, wireless model & \supply{name} & \supply{ID}\\
 \input{chapters/7_limitations}
 \input{chapters/8_conclusion}
 
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{References}
 \bibliographystyle{IEEEtran}
 {\small\bibliography{references}}
 

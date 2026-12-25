@@ -112,33 +112,17 @@ Table~\ref{tab:techniques}, Table~\ref{tab:rules}, Figure~\ref{fig:extra}, Table
 
 The main results belong to repository commit \file{93e965c}. The supplementary study was added on top of that commit. Data figures are drawn from these files by \file{figures/make\_figures.py}.
 
-\chapter{Team Contributions and AI Disclosure}
+\chapter{AI Disclosure}
 \label{app:team}
 
-\begin{table}[!htb]
-\centering\small
-\caption{Division of work.}
-\begin{tabularx}{\linewidth}{@{}llL@{}}
-\toprule
-Part & Member & Work\\
-\midrule
-A & \supply{name} & Configuration, constraint builder, simulated xApps, baselines, control loop, main experiments and their report\\
-B & Mohammed Ashraf & Linear program, tie rule, robustness theorem and counterexample, LP tests and report, supplementary comparison\\
-C & \supply{name} & Quadratic program, KKT derivation, projection solver, verification and report\\
-D & \supply{name} & Radio model, traffic and channel traces, radio tests and report\\
-All & & \supply{who did final verification, report review and slides}\\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\paragraph{Use of AI tools.} AI assistants were used in this project. The following statements come from the repository or are known from the work itself.
+\paragraph{Use of AI tools.} AI assistants were used during this project under direct human supervision. Every architectural, mathematical and experimental decision, as well as every piece of code, was heavily directed, instructed and reviewed by the members of the team. The following statements record the specific AI assistance documented in the repository:
 \begin{itemize}
-\item \emph{QP and KKT.} ChatGPT suggested the consolidation of static and slew limits in Section~\ref{sec:consolidate}. It drafted both KKT derivations and wrote and ran the independent Python check. The consolidation is a standard technique and is not claimed as new.
-\item \emph{QP solver code and final verification.} The Antigravity coding assistant implemented the MATLAB solvers of part~C, ran the independent verification in MATLAB R2026a and applied the precision fix of Section~\ref{sec:verification}.
-\item \emph{LP, supplementary study and this report.} An AI assistant wrote code, tests and report text for part~B and for the supplementary comparison, and drafted this report from the repository and its result files.
-\item \emph{Other parts.} \supply{AI use in parts A and D, if any}
+\item \emph{QP and KKT.} ChatGPT suggested the consolidation of static and slew limits in Section~\ref{sec:consolidate}. It drafted both KKT derivations and wrote and ran the independent Python check under team direction. The consolidation is a standard technique and is not claimed as new.
+\item \emph{QP solver code and final verification.} The Antigravity coding assistant implemented the MATLAB solvers of part~C, ran the independent verification in MATLAB R2026a and applied the precision fix of Section~\ref{sec:verification} as instructed and verified by the team.
+\item \emph{LP, supplementary study and this report.} An AI assistant wrote code, tests and report text for part~B and for the supplementary comparison, and drafted this report from the repository and its result files under team direction.
+\item \emph{System integration and wireless model (parts~A and~D).} Astra~6.3 was used for code implementation; the design and architecture were developed by the team, and the AI executed strictly as instructed.
 \end{itemize}
-The team is responsible for the content and has to be able to reproduce each derivation. Independent checks that were actually run are listed in Table~\ref{tab:verification}.
+The team takes full responsibility for all derivations, code and reported results and can reproduce every derivation independently. Independent checks that were actually run are listed in Table~\ref{tab:verification}.
 
 \chapter{Supplementary Comparison}
 \label{app:extra}

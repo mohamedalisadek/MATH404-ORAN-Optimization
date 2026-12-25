@@ -14,15 +14,15 @@ Doubling one difference doubles its contribution to $J_1$ and quadruples its con
 \begin{figure}[!htb]
 \centering
 \begin{tikzpicture}
-\begin{axis}[width=.78\linewidth,height=5.6cm,axis lines=left,xmin=5,xmax=33,ymin=0,ymax=.62,xlabel={First slice power (W)},ylabel={Weighted disagreement},xtick={5,10,15,20,25,30},clip=false,tick label style={font=\small},label style={font=\small}]
-\addplot[black,thick,domain=5:30,samples=251]{.4*abs((x-30)/25)+.35*abs((x-10)/25)+.25*abs((x-15)/25)};
-\addplot[black,thick,dashed,domain=5:30,samples=101]{.4*((x-30)/25)^2+.35*((x-10)/25)^2+.25*((x-15)/25)^2};
-\addplot[only marks,mark=*,mark size=2.4pt]coordinates{(15,.31)};
-\addplot[only marks,mark=square*,mark size=2.4pt]coordinates{(19.25,.1291)};
-\node[font=\small,anchor=west]at(axis cs:30.2,.43){absolute};
-\node[font=\small,anchor=west]at(axis cs:30.2,.264){squared};
-\node[font=\small,anchor=north]at(axis cs:15,.295){15 W};
-\node[font=\small,anchor=north]at(axis cs:19.25,.112){19.25 W};
+\begin{axis}[width=.78\linewidth,height=5.6cm,axis lines=left,xmin=5,xmax=33,ymin=0,ymax=.62,xlabel={First slice power (W)},ylabel={Weighted disagreement},xtick={5,10,15,20,25,30},clip=false,tick label style={font=\small},label style={font=\small},ymajorgrids=true,grid style={prislate!22,line width=.4pt}]
+\addplot[lpnavy,very thick,domain=5:30,samples=251]{.4*abs((x-30)/25)+.35*abs((x-10)/25)+.25*abs((x-15)/25)};
+\addplot[qpcoral,very thick,dashed,domain=5:30,samples=101]{.4*((x-30)/25)^2+.35*((x-10)/25)^2+.25*((x-15)/25)^2};
+\addplot[only marks,mark=*,mark size=2.8pt,color=lpnavy]coordinates{(15,.31)};
+\addplot[only marks,mark=square*,mark size=2.6pt,color=qpcoral]coordinates{(19.25,.1291)};
+\node[font=\small\bfseries,color=lpnavy,anchor=west]at(axis cs:30.2,.43){absolute ($J_1$)};
+\node[font=\small\bfseries,color=qpcoral,anchor=west]at(axis cs:30.2,.264){squared ($J_2$)};
+\node[font=\small,color=lpnavy,anchor=north]at(axis cs:15,.295){15 W};
+\node[font=\small,color=qpcoral,anchor=north]at(axis cs:19.25,.112){19.25 W};
 \end{axis}
 \end{tikzpicture}
 \caption{Both losses for the first power of the reference case, with requests of 30, 10 and 15~W and weights 0.40, 0.35 and 0.25. The absolute loss is minimized by the weighted median, the squared loss by the weighted mean. The two vertical scales are different quantities and should not be compared.}

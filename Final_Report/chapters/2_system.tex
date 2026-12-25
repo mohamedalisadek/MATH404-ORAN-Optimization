@@ -8,26 +8,28 @@ Figure~\ref{fig:architecture} shows one control step. The xApps observe the netw
 \begin{figure}[!htb]
 \centering
 \begin{tikzpicture}[font=\small,>={Stealth[length=5pt]},
- b/.style={draw,align=center,minimum height=9mm,inner xsep=6pt},
- g/.style={b,fill=black!8}]
+ b/.style={draw=prislate,fill=prislate!8,rounded corners=2pt,align=center,minimum height=9mm,inner xsep=6pt,line width=.7pt},
+ g/.style={draw=lpnavy,fill=lpnavy!12,rounded corners=2pt,align=center,minimum height=22mm,minimum width=30mm,inner xsep=6pt,line width=1pt},
+ r/.style={draw=kktteal,fill=kktteal!10,rounded corners=2pt,align=center,minimum height=9mm,inner xsep=6pt,line width=.7pt},
+ e/.style={draw=avgamber,fill=avgamber!10,rounded corners=2pt,align=center,minimum height=9mm,inner xsep=6pt,line width=.7pt}]
 \node[b](x1){Throughput xApp};
 \node[b,below=3mm of x1](x2){Energy xApp};
 \node[b,below=3mm of x2](x3){Fairness xApp};
-\node[g,right=22mm of x2,minimum height=22mm,minimum width=30mm](arb){\textbf{Arbiter}\\LP or QP\\over $\F(v)$};
-\node[b,right=16mm of arb](net){Radio model};
-\node[b,right=12mm of net](kpi){Performance\\metrics};
-\node[b,above=9mm of arb](w){Weights $w$, limits};
-\node[b,above=9mm of net](tr){Traffic and\\channel traces};
-\draw[->](x1.east)--node[above,sloped,pos=.55]{$a_1$}(arb.150);
-\draw[->](x2)--node[above]{$a_2$}(arb);
-\draw[->](x3.east)--node[below,sloped,pos=.55]{$a_3$}(arb.210);
-\draw[->](w)--(arb);
-\draw[->](arb)--node[above]{$x_t$}(net);
-\draw[->](tr)--(net);
-\draw[->](net)--(kpi);
+\node[g,right=22mm of x2](arb){\textcolor{lpnavy}{\textbf{Arbiter}}\\LP or QP\\over $\F(v)$};
+\node[r,right=16mm of arb](net){Radio model};
+\node[r,right=12mm of net](kpi){Performance\\metrics};
+\node[e,above=9mm of arb](w){Weights $w$, limits};
+\node[e,above=9mm of net](tr){Traffic and\\channel traces};
+\draw[->,prislate,thick](x1.east)--node[above,sloped,pos=.55,black]{$a_1$}(arb.150);
+\draw[->,prislate,thick](x2)--node[above,black]{$a_2$}(arb);
+\draw[->,prislate,thick](x3.east)--node[below,sloped,pos=.55,black]{$a_3$}(arb.210);
+\draw[->,avgamber,thick](w)--(arb);
+\draw[->,lpnavy,thick](arb)--node[above,black]{$x_t$}(net);
+\draw[->,avgamber,thick](tr)--(net);
+\draw[->,kktteal,thick](net)--(kpi);
 \coordinate(low)at($(arb.south)+(0,-9mm)$);
-\draw[->]($(arb.east)!.45!(net.west)$)|-node[pos=.75,below]{last executed action $v=x_{t-1}$}(low)--(arb.south);
-\draw[->,dashed](tr.north)--++(0,13mm)-|node[pos=.25,above]{observations}(x1.north);
+\draw[->,qpcoral,thick]($(arb.east)!.45!(net.west)$)|-node[pos=.75,below,black]{last executed action $v=x_{t-1}$}(low)--(arb.south);
+\draw[->,dashed,avgamber!85!black,thick](tr.north)--++(0,13mm)-|node[pos=.25,above,black]{observations}(x1.north);
 \end{tikzpicture}
 \caption{Information flow in one control step. The dashed line is visible to the xApps only. The arbiter never receives traffic, channel gains or performance metrics.}
 \label{fig:architecture}
