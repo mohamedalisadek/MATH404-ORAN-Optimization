@@ -84,7 +84,7 @@ The LP does not react at all when an xApp moves further to the side where it alr
 | Worst fault, one cell | LP | QP |
 |---|---:|---:|
 | Heavy traffic | 0.000 | 0.058 |
-| Light traffic | 0.000 | 0.151 |
+| Light traffic | 0.000 | 0.150 |
 
 The LP value was exactly zero in all 720 LP fault runs. [Member B's report](B.md) proves this for coordinates without an active limit. In these runs it also held when a budget was active.
 

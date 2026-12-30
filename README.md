@@ -24,8 +24,8 @@ In multi-vendor 5G Open RAN deployments, independent **xApps** running on the Ne
 |---|---|---:|---:|---:|---:|
 | **LP ($\ell_1$)** | `linprog` (3-stage epigraph) | 9.60 – 24.82 ms | 0.226 / 0.187 | **0.000** *(720/720 runs)* | 1.680 Mbit/s *(90% band)* |
 | **LP ($\ell_1$)** | `solve_lp_price` *(exact duality)* | **0.30 – 0.44 ms** | 0.226 / 0.187 | **0.000** *(720/720 runs)* | 1.680 Mbit/s *(90% band)* |
-| **QP ($\ell_2^2$)** | `quadprog` *(dense $H$, tol $10^{-14}$)* | 1.94 – 2.07 ms | 0.302 / 0.207 | up to 0.058 / 0.151 | **1.767 Mbit/s** *(100% band)* |
-| **QP ($\ell_2^2$)** | `solve_kkt` *(exact clipping/bisection)* | **0.17 – 0.21 ms** | 0.302 / 0.207 | up to 0.058 / 0.151 | **1.767 Mbit/s** *(100% band)* |
+| **QP ($\ell_2^2$)** | `quadprog` *(dense $H$, tol $10^{-14}$)* | 1.94 – 2.07 ms | 0.302 / 0.207 | up to 0.058 / 0.150 | **1.767 Mbit/s** *(100% band)* |
+| **QP ($\ell_2^2$)** | `solve_kkt` *(exact clipping/bisection)* | **0.17 – 0.21 ms** | 0.302 / 0.207 | up to 0.058 / 0.150 | **1.767 Mbit/s** *(100% band)* |
 
 *Zero solver failures and zero fallbacks across **2,820 main runs** (2.28M steps) + **6,720 supplementary runs**; maximum constraint violation $1.1 \times 10^{-14}$.*
 
@@ -39,7 +39,7 @@ In multi-vendor 5G Open RAN deployments, independent **xApps** running on the Ne
 ![Peak deviation against faulty xApp weight under congestion and light traffic](Final_Report/figures/readme/weights.png)
 
 ### 2. Bidirectional 6-Fault Robustness Across All xApps (6,720 Runs)
-*Across all six extreme faults (`1` and `0` on Throughput, Energy, and Fairness), LP achieves the lowest worst-case shift in 30/30 seeds and never exits the healthy request interval (`0.000`).*
+*Across all six extreme faults (`1` and `0` on Throughput, Energy, and Fairness), LP has a smaller worst-case shift than QP in 30/30 seeds with the project's weights and never exits the healthy request interval (`0.000`).*
 
 ![Peak deviation for one-step faults of each xApp in both directions](Final_Report/figures/readme/extra_faults.png)
 
@@ -64,7 +64,7 @@ In multi-vendor 5G Open RAN deployments, independent **xApps** running on the Ne
 
 | Deployment Priority / Regime | Recommended Arbiter | Evidence-Backed Rationale | Key Operational Guardrail |
 |---|---|---|---|
-| Untrusted third-party xApps / fault containment | **LP (`solve_lp_price`)** | `0.000` healthy-range excursion (720 runs); lowest worst-case shift (`0.226`/`0.187`) & lowest TV | Enforce strict weight governance ($\alpha < 0.5$; avoid $\alpha = 0.5$) |
+| Untrusted third-party xApps / fault containment | **LP (`solve_lp_price`)** | `0.000` healthy-range excursion (720 runs); smaller worst-case shift than QP (`0.226` vs `0.302` heavy, `0.187` vs `0.207` light) & lowest TV | Enforce strict weight governance ($\alpha < 0.5$; avoid $\alpha = 0.5$) |
 | Trusted xApps & peak congestion throughput | **QP (`solve_kkt`)** | Full band utilization (`1.00`), 4.9–5.5% higher served traffic, unique smooth response | Every faulty or biased request pulls proportionally |
 | Single primary xApp requires $w \ge 0.5$ | **QP (`solve_kkt`)** | Smooth sensitivity without LP's sharp cliff above `0.5` | Monitor high-weight xApp for silent drift |
 | Lightweight edge RIC (no solver toolbox) | **Either analytical solver** | Both run in `0.17–0.44 ms` with runtime duality/KKT self-certification | Requires disjoint per-cell power & bandwidth budgets |
